@@ -10,7 +10,7 @@
 
 ## Limitations
 
-The Gradle wrapper could not fetch the Gradle 9.4.1 distribution in the build environment. The Android SDK was unavailable. Kotlin type checking, Android compilation, Gradle JUnit, lint, device and emulator testing, signing, live SSH/SFTP, and end-to-end performance measurements remain pending. Syntax parsing and standalone JVM tests cannot establish Android integration or application speed. No live server was accessed.
+For the 0.3.0 release, GitHub Actions verified Kotlin/Android compilation, Gradle unit tests, lint, release APK assembly, signing and checksum generation. Device and emulator testing, live SSH/SFTP, and end-to-end performance measurements remain pending; CI and standalone JVM tests cannot establish on-device behavior or application speed.
 
 Run the commands in [Building](Building.md) and use the checks below before release.
 
