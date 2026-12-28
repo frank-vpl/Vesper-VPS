@@ -234,13 +234,87 @@ class SshManager(context: Context, private val vault: VaultRepository, private v
             .sortedWith(compareByDescending<RemoteFile> { it.directory }.thenBy { it.name.lowercase() })
         dir to entries
     }
-    suspend fun download(id: String, source: String, output: OutputStream) =
-        sftp(id) { it.get(source, output) }
-    suspend fun upload(id: String, target: String, input: InputStream) = sftp(id) { ch ->
-        // Never overwrite an existing remote file implicitly.
-        try { ch.lstat(target); error("Remote file already exists") }
+    class TransferCancelled : Exception("Transfer cancelled")
+    class DestinationExists : Exception("Destination already exists")
+    class FolderNotEmpty : Exception("Folder is not empty")
+
+    private fun monitor(total: Long, onProgress: (Long, Long) -> Unit, isCancelled: () -> Boolean) =
+        object : SftpProgressMonitor {
+            private var done = 0L
+            private var expected = total
+            override fun init(op: Int, src: String?, dest: String?, max: Long) {
+                if (expected <= 0 && max > 0) expected = max
+                onProgress(0, expected)
+            }
+            override fun count(bytes: Long): Boolean {
+                done += bytes
+                onProgress(done, expected)
+                return !isCancelled()
+            }
+            override fun end() { onProgress(if (expected > 0) expected else done, expected) }
+        }
+
+    private fun requireAbsent(ch: ChannelSftp, target: String) {
+        try { ch.lstat(target); throw DestinationExists() }
         catch (e: SftpException) { if (e.id != ChannelSftp.SSH_FX_NO_SUCH_FILE) throw e }
-        ch.put(input, target)
+    }
+
+    private fun removePartial(id: String, ch: ChannelSftp, target: String) {
+        // The destination did not exist before this transfer, so removing it only removes our partial file.
+        if (runCatching { ch.rm(target) }.isSuccess) return
+        runCatching {
+            val cleanup = session(id).openChannel("sftp") as ChannelSftp
+            try { cleanup.connect(10_000); cleanup.rm(target) } finally { cleanup.disconnect() }
+        }
+    }
+
+    suspend fun download(id: String, source: String, output: OutputStream, total: Long = 0,
+        onProgress: (Long, Long) -> Unit = { _, _ -> }, isCancelled: () -> Boolean = { false }) =
+        sftp(id) { ch ->
+            try { ch.get(source, output, monitor(total, onProgress, isCancelled)) }
+            catch (e: Exception) { if (isCancelled()) throw TransferCancelled() else throw e }
+        }
+
+    suspend fun upload(id: String, target: String, input: InputStream, total: Long = 0,
+        onProgress: (Long, Long) -> Unit = { _, _ -> }, isCancelled: () -> Boolean = { false }) = sftp(id) { ch ->
+        // Never overwrite an existing remote file implicitly.
+        requireAbsent(ch, target)
+        try { ch.put(input, target, monitor(total, onProgress, isCancelled)) }
+        catch (e: Exception) {
+            removePartial(id, ch, target)
+            if (isCancelled()) throw TransferCancelled() else throw e
+        }
+    }
+
+    /** Same-server copy streamed through two SFTP channels, with the same progress/cancel as upload. */
+    suspend fun copyRemote(id: String, source: String, target: String, total: Long,
+        onProgress: (Long, Long) -> Unit = { _, _ -> }, isCancelled: () -> Boolean = { false }) = withContext(Dispatchers.IO) {
+        val reader = session(id).openChannel("sftp") as ChannelSftp
+        val writer = session(id).openChannel("sftp") as ChannelSftp
+        try {
+            reader.connect(10_000); writer.connect(10_000)
+            requireAbsent(writer, target)
+            try {
+                reader.get(source).use { input -> writer.put(input, target, monitor(total, onProgress, isCancelled)) }
+            } catch (e: Exception) {
+                removePartial(id, writer, target)
+                if (isCancelled()) throw TransferCancelled() else throw e
+            }
+        } finally { writer.disconnect(); reader.disconnect() }
+    }
+
+    suspend fun moveRemote(id: String, source: String, target: String) = sftp(id) { ch ->
+        requireAbsent(ch, target)
+        ch.rename(source, target)
+    }
+
+    suspend fun deleteRemote(id: String, path: String, directory: Boolean) = sftp(id) { ch ->
+        if (!directory) ch.rm(path) else {
+            val children = ch.ls(path).filterIsInstance<ChannelSftp.LsEntry>()
+                .any { it.filename != "." && it.filename != ".." }
+            if (children) throw FolderNotEmpty()
+            ch.rmdir(path)
+        }
     }
 
     suspend fun mkdir(id: String, path: String) = sftp(id) { it.mkdir(path) }

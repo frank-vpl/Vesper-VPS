@@ -84,7 +84,7 @@ import io.vesper.vps.ui.components.*
                 if (groups.isNotEmpty()) item {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         item { FilterChip(group.isEmpty(), { group = "" }, { Text(tr(R.string.all)) }) }
-                        items(groups, key = { it }) { name -> FilterChip(group == name, { group = name }, { Text(name) }) }
+                        items(groups, key = { it }) { name -> FilterChip(group == name, { group = name }, { Text("$name • ${vault.hosts.count { it.group == name }}") }) }
                     }
                 }
                 item { SectionHeading(tr(R.string.all_hosts)) { Text(visible.size.toString(), color = MaterialTheme.colorScheme.onSurfaceVariant) } }
@@ -96,7 +96,7 @@ import io.vesper.vps.ui.components.*
                 }
                 items(visible, key = { it.id }) { host ->
                     val state = sessions.lastOrNull { it.host.id == host.id }?.state
-                    HostCard(host, state, selectedId == host.id && wide, { selectedId = host.id }, { onConnect(host) })
+                    HostCard(host, state, selectedId == host.id && wide, vault.credentials.any { it.id == host.credentialId }, { selectedId = host.id }, { onConnect(host) })
                 }
             }
             if (wide) {
@@ -123,11 +123,11 @@ import io.vesper.vps.ui.components.*
         val host = remember(endpoint) { QuickConnect.parse(endpoint) }
         AlertDialog(onDismissRequest = { quick = false }, title = { Text(tr(R.string.quick_connect)) },
             text = { Ltr { OutlinedTextField(endpoint, { endpoint = it }, singleLine = true,
-                placeholder = { Text("ssh admin@example.org -p 22") }) } },
+                placeholder = { Text("ssh root@example.org -p 22") }) } },
             confirmButton = { Button(onClick = { host?.let(onConnect); quick = false }, enabled = host != null) { Text(tr(R.string.connect)) } },
             dismissButton = { TextButton(onClick = { quick = false }) { Text(tr(R.string.cancel)) } })
     }
-    editor?.let { HostEditor(it, vault, { editor = null }, { model.saveHost(it); editor = null }) }
+    editor?.let { HostEditor(it, vault, { editor = null }, { host, password, clear -> model.saveHost(host, password, clear); editor = null }) }
     remove?.let { host -> ConfirmDialog(tr(R.string.delete), tr(R.string.delete_warning), { remove = null }, { model.deleteHost(host.id); selectedId = null }, tr(R.string.delete)) }
 }
 
@@ -142,7 +142,7 @@ import io.vesper.vps.ui.components.*
         }
     }
 }
-@Composable private fun HostCard(host: Host, state: ConnectionState?, selected: Boolean, detail: () -> Unit, connect: () -> Unit) {
+@Composable private fun HostCard(host: Host, state: ConnectionState?, selected: Boolean, hasCredential: Boolean, detail: () -> Unit, connect: () -> Unit) {
     OutlinedCard(onClick = detail, modifier = Modifier.fillMaxWidth(), colors = CardDefaults.outlinedCardColors(
         containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer)) {
         Row(Modifier.padding(13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
@@ -155,7 +155,14 @@ import io.vesper.vps.ui.components.*
                 Ltr { Text(host.displayAddress, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (state != null) StatusPill(state) else Text(host.os.display, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (host.group.isNotBlank()) Text(host.group, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (host.group.isNotBlank()) Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.secondaryContainer) {
+                        Text(host.group, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp))
+                    }
+                    if (hasCredential) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Icon(Icons.Outlined.Lock, tr(R.string.password_saved), modifier = Modifier.size(13.dp), tint = MaterialTheme.colorScheme.primary)
+                        Text(tr(R.string.password_saved), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                    }
                 }
             }
             FilledTonalIconButton(onClick = connect) { Icon(Icons.Outlined.Terminal, tr(R.string.connect)) }
@@ -184,7 +191,7 @@ import io.vesper.vps.ui.components.*
     }
 }
 
-@Composable fun HostEditor(host: Host, vault: Vault, dismiss: () -> Unit, save: (Host) -> Unit) {
+@Composable fun HostEditor(host: Host, vault: Vault, dismiss: () -> Unit, save: (Host, String?, Boolean) -> Unit) {
     var name by remember(host) { mutableStateOf(host.name) }
     var address by remember(host) { mutableStateOf(host.address) }
     var port by remember(host) { mutableStateOf(host.port.toString()) }
@@ -193,6 +200,11 @@ import io.vesper.vps.ui.components.*
     var os by remember(host) { mutableStateOf(host.os) }
     var notes by remember(host) { mutableStateOf(host.notes) }
     var credential by remember(host) { mutableStateOf(host.credentialId) }
+    var password by remember(host) { mutableStateOf("") }
+    var showPassword by remember(host) { mutableStateOf(false) }
+    var clearPassword by remember(host) { mutableStateOf(false) }
+    val savedCredential = vault.credentials.firstOrNull { it.id == credential }
+    val hasSavedPassword = savedCredential?.type == Auth.PASSWORD
     var showOs by remember { mutableStateOf(false) }
     var showCred by remember { mutableStateOf(false) }
     val revised = host.copy(name = name.trim(), address = address.trim().removePrefix("[").removeSuffix("]"), port = port.toIntOrNull() ?: 0,
@@ -230,9 +242,26 @@ import io.vesper.vps.ui.components.*
                         vault.credentials.forEach { c -> DropdownMenuItem(text = { Text(c.name) }, onClick = { credential = c.id; showCred = false }) }
                     }
                 }
+                Ltr {
+                    OutlinedTextField(password, { password = it; if (it.isNotEmpty()) clearPassword = false },
+                        label = { Text(tr(R.string.saved_password)) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                        placeholder = { if (hasSavedPassword && !clearPassword) Text("••••••••") },
+                        visualTransformation = if (showPassword) androidx.compose.ui.text.input.VisualTransformation.None else PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        trailingIcon = { IconButton(onClick = { showPassword = !showPassword }) {
+                            Icon(if (showPassword) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                                tr(if (showPassword) R.string.hide_password else R.string.show_password))
+                        } })
+                }
+                Text(tr(R.string.saved_password_detail), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (hasSavedPassword) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(clearPassword, { clearPassword = it; if (it) password = "" })
+                    Text(tr(R.string.clear_saved_password), style = MaterialTheme.typography.bodyMedium)
+                }
                 OutlinedTextField(notes, { notes = it }, label = { Text(tr(R.string.notes)) }, minLines = 2, modifier = Modifier.fillMaxWidth())
             }
-        }, confirmButton = { Button({ save(revised) }, enabled = revised.valid()) { Text(tr(R.string.save)) } },
+        }, confirmButton = { Button({ save(revised, password.ifEmpty { null }, clearPassword) }, enabled = revised.valid()) { Text(tr(R.string.save)) } },
         dismissButton = { TextButton(dismiss) { Text(tr(R.string.cancel)) } })
 }
 
@@ -282,11 +311,11 @@ import io.vesper.vps.ui.components.*
                     SummaryTile(Modifier.weight(1f), 2, "Favorites", Icons.Outlined.StarOutline, false) {}
                 }
                 HostCard(Host(name = "Northstar", address = "northstar.example.invalid", os = Os.UBUNTU, group = "Production", favorite = true),
-                    ConnectionState.CONNECTED, false, {}, {})
+                    ConnectionState.CONNECTED, false, true, {}, {})
                 HostCard(Host(name = "Harbor", address = "harbor.example.invalid", os = Os.DEBIAN, group = "Staging"),
-                    null, false, {}, {})
+                    null, false, false, {}, {})
                 HostCard(Host(name = "Orbit", address = "orbit.example.invalid", os = Os.ARCH),
-                    ConnectionState.RECONNECTING, false, {}, {})
+                    ConnectionState.RECONNECTING, false, false, {}, {})
             }
         }
     }

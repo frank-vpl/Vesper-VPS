@@ -1,6 +1,8 @@
 package io.vesper.vps.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -19,6 +21,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -54,8 +58,18 @@ import kotlinx.coroutines.launch
         }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             items(sessions, key = { it.id }) { s ->
-                FilterChip(s.id == session.id, { select(s.id) }, { Text(s.host.name, maxLines = 1) },
-                    leadingIcon = { OsIcon(s.host.os, 23.dp) })
+                val activeTab = s.id == session.id
+                Surface(onClick = { select(s.id) }, shape = MaterialTheme.shapes.large,
+                    color = if (activeTab) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier.border(1.dp, if (activeTab) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.large)) {
+                    Row(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Dot(if (s.state == ConnectionState.CONNECTED) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary)
+                        OsIcon(s.host.os, 23.dp)
+                        Text(s.host.name, maxLines = 1, fontWeight = if (activeTab) FontWeight.Bold else FontWeight.Normal)
+                        Icon(Icons.Outlined.Close, tr(R.string.disconnect), modifier = Modifier.size(16.dp).clickable { model.ssh.close(s.id) })
+                    }
+                }
             }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -79,10 +93,19 @@ import kotlinx.coroutines.launch
             }
         }
         val panels = listOf("terminal" to R.string.terminal, "files" to R.string.files, "metrics" to R.string.metrics, "tunnels" to R.string.tunnels)
-        ScrollableTabRow(selectedTabIndex = panels.indexOfFirst { it.first == panel }.coerceAtLeast(0), edgePadding = 0.dp,
-            containerColor = MaterialTheme.colorScheme.background, divider = {}) {
-            panels.forEach { (key, label) -> Tab(selected = panel == key, onClick = { panel = key }, enabled = key == "terminal" || connected,
-                text = { Text(tr(label), maxLines = 1) }) }
+        Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
+            Row(Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                panels.forEach { (key, label) ->
+                    val activePanel = panel == key
+                    Button(onClick = { panel = key }, enabled = key == "terminal" || connected, modifier = Modifier.weight(1f),
+                        shape = MaterialTheme.shapes.medium, contentPadding = PaddingValues(horizontal = 2.dp, vertical = 8.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (activePanel) MaterialTheme.colorScheme.primary else Color.Transparent,
+                            contentColor = if (activePanel) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant)) {
+                        Text(tr(label), maxLines = 1, style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (panel == "terminal" || !connected) {
@@ -101,15 +124,17 @@ import kotlinx.coroutines.launch
     var secretInput by remember(session.id) { mutableStateOf(false) }
     var follow by rememberSaveable(session.id) { mutableStateOf(true) }
     var showSnippets by remember { mutableStateOf(false) }
-    var showKeys by remember { mutableStateOf(false) }
+    var showKeys by rememberSaveable(session.id) { mutableStateOf(true) }
     var showHistory by remember { mutableStateOf(false) }
+    var showThemes by remember { mutableStateOf(false) }
+    var editingSnippet by remember { mutableStateOf<Snippet?>(null) }
+    var deletingSnippet by remember { mutableStateOf<Snippet?>(null) }
     val history = remember(session.id) { mutableStateListOf<String>() }
-    val (terminalBackground, terminalForeground) = when (preferences.palette) {
-        TerminalPalette.MINT -> Color(0xFF0A1112) to Color(0xFFB2F3D0)
-        TerminalPalette.AMBER -> Color(0xFF1D1710) to Color(0xFFFFCF85)
-        TerminalPalette.ICE -> Color(0xFF101A2D) to Color(0xFFC1DFFF)
-        TerminalPalette.PAPER -> Color(0xFFF4F2E9) to Color(0xFF263D36)
-    }
+    val clipboard = LocalClipboardManager.current
+    val theme = preferences.palette
+    val terminalBackground = Color(theme.background)
+    val terminalForeground = Color(theme.foreground)
+    val terminalAccent = Color(theme.accent)
     val connected = session.state == ConnectionState.CONNECTED
     val output = remember(session.text, preferences.lowPower) {
         session.text.takeLast(if (preferences.lowPower) 35_000 else 100_000).split('\n')
@@ -126,13 +151,27 @@ import kotlinx.coroutines.launch
         }
     }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        Surface(color = terminalBackground, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth().weight(1f)) {
+        Surface(color = terminalBackground, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth().weight(1f)
+            .border(1.dp, terminalAccent.copy(alpha = .35f), MaterialTheme.shapes.large)) {
             Column {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Dot(terminalForeground)
-                    Spacer(Modifier.width(6.dp))
-                    Text("SSH / UTF-8", color = terminalForeground.copy(alpha = .8f), style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { follow = !follow }) { Text(if (follow) "✓ " + tr(R.string.follow) else tr(R.string.follow), color = terminalForeground, style = MaterialTheme.typography.labelSmall) }
+                Row(Modifier.fillMaxWidth().background(Color(theme.surface)).padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Dot(if (connected) terminalAccent else Color(theme.muted))
+                    Spacer(Modifier.width(7.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(session.host.name, color = terminalForeground, style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold, maxLines = 1)
+                        Ltr { Text("${session.host.user}@${session.host.address} • ${theme.display}",
+                            color = Color(theme.muted), style = MaterialTheme.typography.labelSmall, maxLines = 1) }
+                    }
+                    IconButton(onClick = { showThemes = true }) { Icon(Icons.Outlined.Palette, tr(R.string.terminal_theme), tint = terminalAccent) }
+                    IconButton(onClick = { follow = !follow }) {
+                        Icon(if (follow) Icons.Outlined.VerticalAlignBottom else Icons.Outlined.PauseCircleOutline,
+                            tr(R.string.follow), tint = if (follow) terminalAccent else Color(theme.muted))
+                    }
+                    IconButton(onClick = { clipboard.setText(AnnotatedString(session.text)); model.report(R.string.output_copied) }) {
+                        Icon(Icons.Outlined.ContentCopy, tr(R.string.copy_output), tint = terminalForeground)
+                    }
                     IconButton(onClick = { model.ssh.clear(session.id) }) { Icon(Icons.Outlined.DeleteSweep, tr(R.string.clear), tint = terminalForeground) }
                 }
                 Ltr {
@@ -140,11 +179,12 @@ import kotlinx.coroutines.launch
                         val cols = (maxWidth.value / (preferences.fontSize * .65f)).toInt()
                         val rows = (maxHeight.value / (preferences.fontSize * 1.65f)).toInt()
                         LaunchedEffect(session.id, connected, cols, rows) { if (connected) model.ssh.resize(session.id, cols, rows) }
-                        LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
+                        LazyColumn(state = listState, modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp)) {
                             items(output.size) { i ->
                                 SelectionContainer {
-                                    Text(output[i], color = terminalForeground, fontFamily = FontFamily.Monospace,
-                                        fontSize = preferences.fontSize.sp, lineHeight = (preferences.fontSize * 1.4f).sp)
+                                    Text(output[i].ifEmpty { " " }, color = terminalForeground, fontFamily = FontFamily.Monospace,
+                                        fontSize = preferences.fontSize.sp, lineHeight = (preferences.fontSize * 1.42f).sp)
                                 }
                             }
                         }
@@ -152,25 +192,27 @@ import kotlinx.coroutines.launch
                 }
             }
         }
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            item { AssistChip(onClick = { showKeys = !showKeys }, label = { Text("⌨") }) }
-            item { AssistChip(onClick = { showHistory = true }, label = { Text(tr(R.string.recent)) }, leadingIcon = { Icon(Icons.Outlined.History, null, Modifier.size(16.dp)) }) }
-            item { AssistChip(onClick = { showSnippets = true }, label = { Text(tr(R.string.snippets)) }, leadingIcon = { Icon(Icons.Outlined.Code, null, Modifier.size(16.dp)) }) }
-            val keys = listOf("Esc" to "\u001b", "Tab" to "\t", "Ctrl+C" to "\u0003", "Ctrl+D" to "\u0004", "↑" to "\u001b[A", "↓" to "\u001b[B", "←" to "\u001b[D", "→" to "\u001b[C")
-            items(keys) { (label, value) -> AssistChip(onClick = { model.send(session.id, value) }, enabled = connected, label = { Text(label) }) }
-        }
-        if (showKeys) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                listOf(listOf("Home" to "\u001b[H", "End" to "\u001b[F", "PgUp" to "\u001b[5~", "PgDn" to "\u001b[6~"),
-                    listOf("Ctrl+L" to "\u000c", "Ctrl+Z" to "\u001a", "Ctrl+R" to "\u0012", "Del" to "\u001b[3~"),
-                    listOf("F1" to "\u001bOP", "F2" to "\u001bOQ", "F3" to "\u001bOR", "F4" to "\u001bOS")).forEach { row ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        row.forEach { (label, value) -> FilledTonalButton(onClick = { model.send(session.id, value) }, enabled = connected,
-                            modifier = Modifier.weight(1f), contentPadding = PaddingValues(4.dp)) { Text(label, maxLines = 1) } }
-                    }
+        Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
+            Row(Modifier.padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { showKeys = !showKeys }) {
+                    Icon(Icons.Outlined.Keyboard, tr(R.string.extra_keyboard),
+                        tint = if (showKeys) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                IconButton(onClick = { showThemes = true }) { Icon(Icons.Outlined.Palette, tr(R.string.terminal_theme)) }
+                IconButton(onClick = { showSnippets = true }) { Icon(Icons.Outlined.Code, tr(R.string.snippets)) }
+                IconButton(onClick = { showHistory = true }) { Icon(Icons.Outlined.History, tr(R.string.recent)) }
+                IconButton(onClick = { clipboard.getText()?.text?.let { input += it.replace('\n', ' ') } }) {
+                    Icon(Icons.Outlined.ContentPaste, tr(R.string.paste))
+                }
+                IconButton(onClick = { model.preferences { it.copy(fontSize = (it.fontSize - 1).coerceIn(10, 22)) } }) {
+                    Icon(Icons.Outlined.TextDecrease, "-")
+                }
+                IconButton(onClick = { model.preferences { it.copy(fontSize = (it.fontSize + 1).coerceIn(10, 22)) } }) {
+                    Icon(Icons.Outlined.TextIncrease, "+")
                 }
             }
         }
+        if (showKeys) TerminalKeyboard(theme, connected) { model.send(session.id, it) }
         Row(Modifier.fillMaxWidth().padding(bottom = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Ltr {
                 OutlinedTextField(input, { input = it }, modifier = Modifier.weight(1f), enabled = connected, singleLine = true,
@@ -185,6 +227,9 @@ import kotlinx.coroutines.launch
             FilledIconButton(onClick = { send() }, enabled = connected) { Icon(Icons.Outlined.Send, tr(R.string.send)) }
         }
     }
+    if (showThemes) TerminalThemeDialog(theme, { showThemes = false }) { selected ->
+        model.preferences { it.copy(palette = selected) }
+    }
     if (showHistory) AlertDialog(onDismissRequest = { showHistory = false }, title = { Text(tr(R.string.recent)) },
         text = { Column(Modifier.heightIn(max = 350.dp).verticalScroll(rememberScrollState())) {
             if (history.isEmpty()) Text(tr(R.string.no_items))
@@ -192,10 +237,47 @@ import kotlinx.coroutines.launch
         } }, confirmButton = { TextButton(onClick = { showHistory = false }) { Text(tr(R.string.close)) } },
         dismissButton = { TextButton(onClick = { history.clear(); showHistory = false }) { Text(tr(R.string.clear)) } })
     if (showSnippets) AlertDialog(onDismissRequest = { showSnippets = false }, title = { Text(tr(R.string.snippets)) },
-        text = { Column(Modifier.heightIn(max = 350.dp).verticalScroll(rememberScrollState())) {
+        text = { Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(tr(R.string.snippet_detail), style = MaterialTheme.typography.bodySmall)
-            snippets.forEach { s -> TextButton(onClick = { input = s.command.replace('\n', ' '); showSnippets = false }) { Text(s.name) } }
+            Button(onClick = { editingSnippet = Snippet() }, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Outlined.Add, null); Spacer(Modifier.width(6.dp)); Text(tr(R.string.new_snippet))
+            }
+            if (snippets.isEmpty()) Text(tr(R.string.no_items))
+            snippets.forEach { s ->
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Outlined.Code, null, tint = MaterialTheme.colorScheme.primary)
+                            Spacer(Modifier.width(8.dp))
+                            Text(s.name, Modifier.weight(1f), fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            IconButton(onClick = { editingSnippet = s }) { Icon(Icons.Outlined.Edit, tr(R.string.edit)) }
+                            IconButton(onClick = { deletingSnippet = s }) { Icon(Icons.Outlined.DeleteOutline, tr(R.string.delete)) }
+                        }
+                        Ltr { Text(s.command, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace), maxLines = 4) }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = {
+                                input = s.command.trim().replace(Regex("\\s*\\n\\s*"), "; ")
+                                showSnippets = false
+                            }, modifier = Modifier.weight(1f)) { Text(tr(R.string.insert)) }
+                            Button(onClick = {
+                                if (connected) model.send(session.id, s.command.trimEnd() + "\n")
+                                showSnippets = false
+                            }, enabled = connected, modifier = Modifier.weight(1f)) {
+                                Icon(Icons.Outlined.PlayArrow, null); Spacer(Modifier.width(4.dp)); Text(tr(R.string.run_snippet))
+                            }
+                        }
+                    }
+                }
+            }
         } }, confirmButton = { TextButton(onClick = { showSnippets = false }) { Text(tr(R.string.close)) } })
+    editingSnippet?.let { snippet ->
+        SnippetEditor(snippet, { editingSnippet = null }) { saved -> model.saveSnippet(saved); editingSnippet = null }
+    }
+    deletingSnippet?.let { snippet ->
+        ConfirmDialog(tr(R.string.delete), tr(R.string.delete_warning), { deletingSnippet = null },
+            { model.deleteSnippet(snippet.id) }, tr(R.string.delete))
+    }
 }
 
 @Composable fun TrustDialog(session: TerminalSession, model: VesperViewModel) {

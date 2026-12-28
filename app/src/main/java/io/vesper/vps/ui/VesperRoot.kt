@@ -106,11 +106,16 @@ private enum class Destination(val title: Int, val icon: androidx.compose.ui.gra
                         when (route) {
                             Destination.FLEET -> FleetScreen(vault, sessions, model) { host ->
                                 val existing = sessions.lastOrNull { it.host.id == host.id && it.state !in setOf(ConnectionState.ERROR, ConnectionState.CLOSED) }
+                                val saved = vault.credentials.firstOrNull { it.id == host.credentialId }
                                 if (existing != null) { selectedId = existing.id; route = Destination.SESSIONS }
+                                else if (saved != null) model.connect(host, saved)?.let { selectedId = it; route = Destination.SESSIONS }
                                 else connecting = host
                             }
                             Destination.SESSIONS -> SessionsScreen(sessions, selectedId, vault, model, { selectedId = it },
-                                { route = Destination.FLEET }, { connecting = it })
+                                { route = Destination.FLEET }, { host ->
+                                    val saved = vault.credentials.firstOrNull { it.id == host.credentialId }
+                                    if (saved != null) model.connect(host, saved)?.let { selectedId = it } else connecting = host
+                                })
                             Destination.TOOLKIT -> ToolkitScreen(vault, model)
                             Destination.SETTINGS -> SettingsScreen(vault.preferences, model, working)
                         }

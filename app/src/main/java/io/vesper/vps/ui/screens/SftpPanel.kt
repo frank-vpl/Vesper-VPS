@@ -4,7 +4,8 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -12,111 +13,234 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.vesper.vps.R
 import io.vesper.vps.domain.RemoteFile
+import io.vesper.vps.domain.TransferFormat
+import io.vesper.vps.domain.TransferProgress
+import io.vesper.vps.ssh.SshManager
 import io.vesper.vps.ui.VesperViewModel
 import io.vesper.vps.ui.components.*
 import kotlinx.coroutines.*
+import java.util.concurrent.atomic.AtomicBoolean
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable fun SftpPanel(id: String, model: VesperViewModel) {
     val resolver = LocalContext.current.contentResolver
     val scope = rememberCoroutineScope()
     var path by remember(id) { mutableStateOf(".") }
     var entries by remember(id) { mutableStateOf(emptyList<RemoteFile>()) }
-    var busy by remember { mutableStateOf(false) }
+    var loading by remember { mutableStateOf(false) }
     var download by remember { mutableStateOf<RemoteFile?>(null) }
     var folder by remember { mutableStateOf(false) }
+    var actions by remember { mutableStateOf<RemoteFile?>(null) }
+    var destinationFor by remember { mutableStateOf<Pair<RemoteFile, Boolean>?>(null) } // entry to copy?
+    var deleteFor by remember { mutableStateOf<RemoteFile?>(null) }
+    var progress by remember { mutableStateOf<TransferProgress?>(null) }
+    var transferJob by remember { mutableStateOf<Job?>(null) }
+    val cancelFlag = remember { AtomicBoolean(false) }
+    val busy = loading || transferJob?.isActive == true
 
+    fun reportError(e: Exception) {
+        model.report(when (e) {
+            is SshManager.TransferCancelled -> R.string.transfer_cancelled
+            is SshManager.DestinationExists -> R.string.destination_exists
+            is SshManager.FolderNotEmpty -> R.string.folder_not_empty
+            else -> R.string.transfer_failed
+        })
+    }
     fun load(target: String) {
-        if (busy) return
-        busy = true
+        if (loading) return
+        loading = true
         scope.launch {
             try { val result = model.ssh.list(id, target); path = result.first; entries = result.second }
             catch (_: Exception) { model.report(R.string.operation_failed) }
-            finally { busy = false }
+            finally { loading = false }
+        }
+    }
+    fun throttled(name: String, total: Long, uploading: Boolean, queued: Int): (Long, Long) -> Unit {
+        var last = 0L
+        progress = TransferProgress(name, 0, total, uploading = uploading, queued = queued)
+        return { done, expected ->
+            val now = System.currentTimeMillis()
+            if (now - last >= 120 || done >= expected) {
+                last = now
+                progress = progress?.copy(name = name, transferred = done, total = expected, queued = queued)
+                    ?: TransferProgress(name, done, expected, uploading = uploading, queued = queued)
+            }
+        }
+    }
+    suspend fun copyTree(entry: RemoteFile, target: String) {
+        if (!entry.directory) {
+            model.ssh.copyRemote(id, entry.path, target, entry.size,
+                throttled(entry.name, entry.size, true, 0)) { cancelFlag.get() }
+            return
+        }
+        model.ssh.mkdir(id, target)
+        val children = model.ssh.list(id, entry.path).second
+        for (child in children) {
+            if (cancelFlag.get()) throw SshManager.TransferCancelled()
+            copyTree(child, target.trimEnd('/') + "/" + child.name)
+        }
+    }
+    fun startTransfer(block: suspend () -> Unit) {
+        cancelFlag.set(false)
+        transferJob = scope.launch {
+            try { block(); model.report(R.string.transfer_done) }
+            catch (e: Exception) { reportError(e) }
+            finally { progress = null; transferJob = null; load(path) }
         }
     }
     LaunchedEffect(id) { load(".") }
+
     val saveFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
-        val file = download
-        download = null
-        if (uri != null && file != null) {
-            busy = true
-            scope.launch {
-                try {
-                    withContext(Dispatchers.IO) {
-                        val stream = resolver.openOutputStream(uri, "wt") ?: error("No stream")
-                        stream.use { model.ssh.download(id, file.path, it) }
-                    }
-                    model.report(R.string.transfer_done)
-                } catch (_: Exception) { model.report(R.string.transfer_failed) } finally { busy = false }
+        val file = download; download = null
+        if (uri != null && file != null) startTransfer {
+            try {
+                withContext(Dispatchers.IO) {
+                    val stream = resolver.openOutputStream(uri, "wt") ?: error("No stream")
+                    stream.use { model.ssh.download(id, file.path, it, file.size,
+                        throttled(file.name, file.size, false, 0)) { cancelFlag.get() } }
+                }
+            } catch (e: Exception) {
+                runCatching { resolver.delete(uri, null, null) } // remove partial download
+                throw e
             }
         }
     }
-    val openFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
+    val openFiles = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) {
             val destination = path
-            busy = true
-            scope.launch {
-                var transferred = false
-                try {
-                    withContext(Dispatchers.IO) {
-                        val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
-                            if (it.moveToFirst()) it.getString(0) else null
+            startTransfer {
+                uris.forEachIndexed { index, uri ->
+                    if (cancelFlag.get()) throw SshManager.TransferCancelled()
+                    val (name, size) = withContext(Dispatchers.IO) {
+                        resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use {
+                            if (it.moveToFirst()) it.getString(0) to (if (it.isNull(1)) 0L else it.getLong(1)) else null
                         } ?: error("No filename")
-                        require(validFilename(name))
-                        val stream = resolver.openInputStream(uri) ?: error("No stream")
-                        stream.use { model.ssh.upload(id, destination.trimEnd('/') + "/" + name, it) }
                     }
-                    transferred = true
-                    model.report(R.string.transfer_done)
-                } catch (_: Exception) { model.report(R.string.transfer_failed) } finally { busy = false }
-                if (transferred) load(destination)
+                    require(validFilename(name))
+                    withContext(Dispatchers.IO) {
+                        val stream = resolver.openInputStream(uri) ?: error("No stream")
+                        stream.use { model.ssh.upload(id, destination.trimEnd('/') + "/" + name, it, size,
+                            throttled(name, size, true, uris.size - index - 1)) { cancelFlag.get() } }
+                    }
+                }
             }
         }
     }
+
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Ltr { Text(path, style = MaterialTheme.typography.bodyMedium) }
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Outlined.Folder, null, tint = MaterialTheme.colorScheme.primary)
+                Ltr { Text(path, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)) }
+                Text(entries.size.toString(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             FilledTonalIconButton(onClick = { load(path.trimEnd('/').substringBeforeLast('/', "").ifBlank { "/" }) }, enabled = !busy) { Icon(Icons.Outlined.DriveFolderUpload, tr(R.string.parent_directory)) }
             FilledTonalIconButton(onClick = { load(path) }, enabled = !busy) { Icon(Icons.Outlined.Refresh, tr(R.string.refresh)) }
             FilledTonalIconButton(onClick = { folder = true }, enabled = !busy) { Icon(Icons.Outlined.CreateNewFolder, tr(R.string.new_folder)) }
-            Button(onClick = { openFile.launch(arrayOf("*/*")) }, enabled = !busy, modifier = Modifier.weight(1f)) { Icon(Icons.Outlined.Upload, null); Spacer(Modifier.width(5.dp)); Text(tr(R.string.upload)) }
+            Button(onClick = { openFiles.launch(arrayOf("*/*")) }, enabled = !busy, modifier = Modifier.weight(1f)) {
+                Icon(Icons.Outlined.Upload, null); Spacer(Modifier.width(5.dp)); Text(tr(R.string.upload))
+            }
         }
-        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+        progress?.let { p ->
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(if (p.uploading) Icons.Outlined.Upload else Icons.Outlined.Download, null)
+                        Column(Modifier.weight(1f)) {
+                            Text((if (p.uploading) tr(R.string.uploading) else tr(R.string.downloading)) + " • " + p.name,
+                                fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            val speed = p.bytesPerSecond(); val eta = p.etaSeconds()
+                            Text("${p.percent}% • ${TransferFormat.bytes(p.transferred)} / ${TransferFormat.bytes(p.total)}" +
+                                (if (speed > 0) " • ${TransferFormat.bytes(speed)}/s" else "") +
+                                (if (eta != null && eta > 0) " • ${TransferFormat.duration(eta)}" else "") +
+                                (if (p.queued > 0) " • ${p.queued} " + tr(R.string.queued_files) else ""),
+                                style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text("${p.percent}%", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    }
+                    LinearProgressIndicator(progress = { p.fraction }, modifier = Modifier.fillMaxWidth())
+                    OutlinedButton(onClick = { cancelFlag.set(true) }, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Outlined.Close, null); Spacer(Modifier.width(6.dp)); Text(tr(R.string.cancel_transfer))
+                    }
+                }
+            }
+        }
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             items(entries, key = { it.path }) { entry ->
-                Card(onClick = { if (!busy) { if (entry.directory) load(entry.path) else { download = entry; saveFile.launch(entry.name) } } },
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                    modifier = Modifier.combinedClickable(enabled = !busy,
+                        onClick = { if (entry.directory) load(entry.path) else { download = entry; saveFile.launch(entry.name) } },
+                        onLongClick = { actions = entry })) {
                     ListLine(if (entry.directory) Icons.Outlined.Folder else Icons.Outlined.InsertDriveFile, entry.name,
-                        if (entry.directory) null else formatBytes(entry.size)) {
-                        Icon(if (entry.directory) Icons.Outlined.ChevronRight else Icons.Outlined.Download, null)
+                        if (entry.directory) null else TransferFormat.bytes(entry.size)) {
+                        IconButton(onClick = { actions = entry }, enabled = !busy) { Icon(Icons.Outlined.MoreVert, tr(R.string.file_actions)) }
                     }
                 }
             }
             if (entries.isEmpty() && !busy) item { EmptyState(Icons.Outlined.Folder, tr(R.string.no_items)) }
         }
     }
+
+    actions?.let { entry ->
+        AlertDialog(onDismissRequest = { actions = null }, title = { Text(entry.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+            text = { Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(onClick = { actions = null; destinationFor = entry to true }, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Outlined.ContentCopy, null); Spacer(Modifier.width(10.dp)); Text(tr(R.string.copy), Modifier.weight(1f))
+                }
+                TextButton(onClick = { actions = null; destinationFor = entry to false }, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Outlined.DriveFileMove, null); Spacer(Modifier.width(10.dp)); Text(tr(R.string.move), Modifier.weight(1f))
+                }
+                TextButton(onClick = { actions = null; deleteFor = entry }, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Outlined.Delete, null, tint = MaterialTheme.colorScheme.error); Spacer(Modifier.width(10.dp))
+                    Text(tr(R.string.delete), Modifier.weight(1f), color = MaterialTheme.colorScheme.error)
+                }
+            } },
+            confirmButton = { TextButton(onClick = { actions = null }) { Text(tr(R.string.cancel)) } })
+    }
+    destinationFor?.let { (entry, copy) ->
+        var target by remember(entry, copy) { mutableStateOf(
+            path.trimEnd('/') + "/" + if (copy) entry.name + "-copy" else entry.name) }
+        AlertDialog(onDismissRequest = { destinationFor = null },
+            title = { Text(tr(if (copy) R.string.copy_file else R.string.move_file)) },
+            text = { Ltr { OutlinedTextField(target, { target = it }, label = { Text(tr(R.string.destination_path)) },
+                singleLine = true, modifier = Modifier.fillMaxWidth()) } },
+            confirmButton = { Button(onClick = {
+                val destination = target.trim(); destinationFor = null
+                if (copy) startTransfer { copyTree(entry, destination) }
+                else startTransfer { model.ssh.moveRemote(id, entry.path, destination) }
+            }, enabled = target.isNotBlank() && target.trim() != entry.path) { Text(tr(if (copy) R.string.copy else R.string.move)) } },
+            dismissButton = { TextButton(onClick = { destinationFor = null }) { Text(tr(R.string.cancel)) } })
+    }
+    deleteFor?.let { entry ->
+        ConfirmDialog(tr(R.string.delete), tr(R.string.delete_remote_warning) + "\n" + entry.name,
+            { deleteFor = null },
+            { deleteFor = null; startTransfer { model.ssh.deleteRemote(id, entry.path, entry.directory) } },
+            tr(R.string.delete))
+    }
     if (folder) {
         var name by remember { mutableStateOf("") }
         AlertDialog(onDismissRequest = { folder = false }, title = { Text(tr(R.string.new_folder)) },
             text = { OutlinedTextField(name, { name = it }, label = { Text(tr(R.string.folder_name)) }, singleLine = true) },
             confirmButton = { Button(onClick = {
-                folder = false; busy = true; scope.launch {
+                folder = false; loading = true; scope.launch {
                     try { model.ssh.mkdir(id, path.trimEnd('/') + "/" + name); model.report(R.string.success) }
-                    catch (_: Exception) { model.report(R.string.operation_failed) } finally { busy = false }; load(path)
+                    catch (_: Exception) { model.report(R.string.operation_failed) } finally { loading = false }; load(path)
                 }
             }, enabled = validFilename(name)) { Text(tr(R.string.save)) } },
             dismissButton = { TextButton(onClick = { folder = false }) { Text(tr(R.string.cancel)) } })
     }
 }
 private fun validFilename(name: String) = name.isNotBlank() && name !in setOf(".", "..") && name.none { it == '/' || it == '\\' || it.isISOControl() }
-private fun formatBytes(size: Long): String = when {
-    size >= 1024L * 1024 * 1024 -> String.format(java.util.Locale.ROOT, "%.1f GiB", size / 1073741824.0)
-    size >= 1024L * 1024 -> String.format(java.util.Locale.ROOT, "%.1f MiB", size / 1048576.0)
-    size >= 1024 -> String.format(java.util.Locale.ROOT, "%.1f KiB", size / 1024.0)
-    else -> "$size B"
-}

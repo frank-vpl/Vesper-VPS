@@ -78,12 +78,9 @@ import io.vesper.vps.ui.components.*
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(tr(R.string.font_size), Modifier.weight(1f)); Text("${p.fontSize} sp")
                     }
-                    Text(tr(R.string.terminal_palette), style = MaterialTheme.typography.labelLarge)
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(listOf(TerminalPalette.MINT to R.string.palette_mint, TerminalPalette.AMBER to R.string.palette_amber,
-                            TerminalPalette.ICE to R.string.palette_ice, TerminalPalette.PAPER to R.string.palette_paper)) { (palette, label) ->
-                            FilterChip(p.palette == palette, { model.preferences { it.copy(palette = palette) } }, { Text(tr(label)) })
-                        }
+                    Text(tr(R.string.terminal_theme), style = MaterialTheme.typography.labelLarge)
+                    TerminalThemeGrid(p.palette, Modifier.fillMaxWidth().heightIn(max = 430.dp)) { selected ->
+                        model.preferences { it.copy(palette = selected) }
                     }
                     var font by remember(p.fontSize) { mutableFloatStateOf(p.fontSize.toFloat()) }
                     Slider(font, { font = it }, valueRange = 10f..22f, steps = 11,
@@ -127,7 +124,7 @@ import io.vesper.vps.ui.components.*
                 }
             }
         }
-        item { InfoCard(Icons.Outlined.Info, tr(R.string.about), "Vesper VPS 0.1.0 • Android 6+\n" + tr(R.string.terminal_detail)) }
+        item { InfoCard(Icons.Outlined.Info, tr(R.string.about), "Vesper VPS 0.2.0 • Android 6+\n" + tr(R.string.terminal_detail)) }
     }
     backupMode?.let { export ->
         var password by remember(export) { mutableStateOf("") }

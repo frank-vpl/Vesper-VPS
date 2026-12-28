@@ -69,7 +69,7 @@ object VaultCodec {
             preferences.optBoolean("reconnect", true), preferences.optBoolean("keepAlive", true),
             preferences.optBoolean("lowPower"), preferences.optBoolean("secureScreen", true),
             preferences.optInt("fontSize", 13).coerceIn(10, 22),
-            runCatching { TerminalPalette.valueOf(preferences.optString("palette", "MINT")) }.getOrDefault(TerminalPalette.MINT))
+            TerminalPalette.fromName(preferences.optString("palette", "VESPER_DARK")))
         require(creds.all { it.id.isNotBlank() && it.name.isNotBlank() && it.secret.isNotEmpty() })
         require(creds.map { it.id }.distinct().size == creds.size)
         val ids = creds.map { it.id }.toSet()

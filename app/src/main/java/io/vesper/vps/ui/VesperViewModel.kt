@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import io.vesper.vps.R
 import io.vesper.vps.VesperApp
 import io.vesper.vps.data.BackupCodec
+import io.vesper.vps.data.HostPassword
 import io.vesper.vps.domain.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
@@ -24,10 +25,8 @@ class VesperViewModel(application: Application) : AndroidViewModel(application) 
 
     fun report(message: Int) { _notice.tryEmit(message) }
 
-    fun saveHost(host: Host) = write { v ->
-        require(host.valid())
-        v.copy(hosts = v.hosts.filterNot { it.id == host.id } + host)
-    }
+    fun saveHost(host: Host, password: String? = null, clearPassword: Boolean = false) =
+        write { v -> HostPassword.apply(v, host, password, clearPassword) }
     fun deleteHost(id: String) = write { v -> v.copy(hosts = v.hosts.filterNot { it.id == id }) }
     fun favorite(host: Host) = write { v -> v.copy(hosts = v.hosts.map { if (it.id == host.id) it.copy(favorite = !it.favorite) else it }) }
     fun saveCredential(credential: Credential) = write { v ->
@@ -38,7 +37,7 @@ class VesperViewModel(application: Application) : AndroidViewModel(application) 
         hosts = v.hosts.map { if (it.credentialId == id) it.copy(credentialId = null) else it }) }
     fun saveSnippet(snippet: Snippet) = write { v ->
         require(snippet.name.isNotBlank() && snippet.command.isNotBlank())
-        v.copy(snippets = v.snippets.filterNot { it.id == snippet.id } + snippet)
+        v.copy(snippets = if (v.snippets.any { it.id == snippet.id }) v.snippets.map { if (it.id == snippet.id) snippet else it } else v.snippets + snippet)
     }
     fun deleteSnippet(id: String) = write { v -> v.copy(snippets = v.snippets.filterNot { it.id == id }) }
     fun group(name: String) = write { v -> v.copy(groups = (v.groups + name.trim()).filter { it.isNotBlank() }.distinct()) }

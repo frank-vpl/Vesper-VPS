@@ -20,13 +20,12 @@ enum class Os(val display: String, val mark: String, val color: Long) {
 }
 enum class Auth { PASSWORD, PRIVATE_KEY }
 enum class Appearance { DARK, LIGHT, SYSTEM }
-enum class TerminalPalette { MINT, AMBER, ICE, PAPER }
 data class Host(
     val id: String = newId(),
     val name: String = "",
     val address: String = "",
     val port: Int = 22,
-    val user: String = "admin",
+    val user: String = "root",
     val os: Os = Os.LINUX,
     val group: String = "",
     val credentialId: String? = null,
@@ -59,7 +58,7 @@ data class Preferences(
     val lowPower: Boolean = false,
     val secureScreen: Boolean = true,
     val fontSize: Int = 13,
-    val palette: TerminalPalette = TerminalPalette.MINT
+    val palette: TerminalPalette = TerminalPalette.VESPER_DARK
 )
 data class Vault(
     val hosts: List<Host> = emptyList(),

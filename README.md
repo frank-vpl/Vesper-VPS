@@ -33,6 +33,8 @@
 - **No account, no ads, no analytics, no cloud** — your servers and secrets stay on your device
 - **8 languages** — English, Persian and Arabic with RTL, Simplified Chinese, Russian, Turkish, German and French
 
+- **New in 0.2.0** — 43 terminal themes with live previews, a complete extra keyboard (F1–F12, sticky Ctrl/Alt/Shift, symbols), editable snippets with Insert/Run, saved host passwords in the encrypted vault with `root` as the default username, and SFTP upload/download progress with percent, sizes, speed, ETA and cancel; long-press a remote file or folder to copy, move or delete it
+
 ## Design concepts
 
 <div align="center">
@@ -99,7 +101,7 @@ Get the latest signed APK from [GitHub Releases](https://github.com/frank-vpl/Ve
 
 ## Release status
 
-Version 0.1.0 is the first public development release. The terminal is a line-oriented VT-style viewport, not a full xterm emulator, so advanced curses/TUI programs are not guaranteed. Test with non-critical servers first and report issues with your Android version and device model.
+Version 0.2.0 is the current public development release. The terminal is a line-oriented VT-style viewport, not a full xterm emulator, so advanced curses/TUI programs are not guaranteed. Test with non-critical servers first and report issues with your Android version and device model.
 
 ## Build from source
 

@@ -7,3 +7,5 @@ Vesper VPS has no account, advertisements, analytics, embedded web views or clou
 - OS cloud backup is disabled for the app vault.
 - Exported backups are encrypted with your backup passphrase; keep that passphrase somewhere safe.
 - Activity history is bounded and does not log terminal commands.
+
+- An optional saved host password is stored only as a credential inside the same Android Keystore-encrypted vault; it is never stored in plaintext, logged, or sent anywhere except to the SSH server you connect to.

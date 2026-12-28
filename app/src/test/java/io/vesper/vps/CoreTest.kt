@@ -71,3 +71,59 @@ class CoreTest {
         assertEquals(30_000L, SshManager.backoff(100))
     }
 }
+
+class Vesper020Test {
+    @Test fun defaultUsernameIsRoot() {
+        assertEquals("root", Host(name = "H", address = "example.invalid").user)
+    }
+    @Test fun allFunctionAndControlKeysHaveSequences() {
+        assertEquals("\u001bOP", TerminalKeys.sequence("F1"))
+        assertEquals("\u001b[21~", TerminalKeys.sequence("F10"))
+        assertEquals("\u001b[24~", TerminalKeys.sequence("F12"))
+        assertEquals("\u001b[1;5A", TerminalKeys.sequence("↑", ctrl = true))
+        assertEquals("\u001b[3;3~", TerminalKeys.sequence("Del", alt = true))
+        assertEquals("\u0003", TerminalKeys.sequence("^C"))
+        assertEquals("\u001bc", TerminalKeys.sequence("c", alt = true))
+        assertEquals("!", TerminalKeys.sequence("1", shift = true))
+        assertEquals(12, TerminalKeys.functionKeys.size)
+        assertEquals(26, TerminalKeys.controlLetters.size)
+        assertTrue(TerminalKeys.symbols.map { it.label }.containsAll(listOf("|", "\\", "{", "}", "\"", "'")))
+    }
+    @Test fun savedPasswordCreatesUpdatesAndClearsDedicatedCredential() {
+        val host = Host(name = "H", address = "example.invalid")
+        val created = io.vesper.vps.data.HostPassword.apply(Vault(), host, "first-secret", false)
+        val savedHost = created.hosts.single()
+        assertEquals("first-secret", created.credentials.single().secret)
+        assertEquals(created.credentials.single().id, savedHost.credentialId)
+        val updated = io.vesper.vps.data.HostPassword.apply(created, savedHost, "second-secret", false)
+        assertEquals(1, updated.credentials.size)
+        assertEquals("second-secret", updated.credentials.single().secret)
+        val cleared = io.vesper.vps.data.HostPassword.apply(updated, updated.hosts.single(), null, true)
+        assertTrue(cleared.credentials.isEmpty())
+        assertNull(cleared.hosts.single().credentialId)
+    }
+    @Test fun savedPasswordNeverMutatesSharedCredential() {
+        val shared = Credential(name = "Shared", secret = "shared-secret")
+        val a = Host(name = "A", address = "a.example.invalid", credentialId = shared.id)
+        val b = Host(name = "B", address = "b.example.invalid", credentialId = shared.id)
+        val result = io.vesper.vps.data.HostPassword.apply(Vault(hosts = listOf(a, b), credentials = listOf(shared)), a, "a-secret", false)
+        assertEquals("shared-secret", result.credentials.first { it.id == shared.id }.secret)
+        assertEquals(2, result.credentials.size)
+        assertEquals(shared.id, result.hosts.first { it.id == b.id }.credentialId)
+    }
+    @Test fun transferProgressMath() {
+        val p = TransferProgress("f.bin", transferred = 512, total = 1024, startedAtMillis = 1000)
+        assertEquals(50, p.percent)
+        assertEquals(512L, p.bytesPerSecond(2000))
+        assertEquals(1L, p.etaSeconds(2000))
+        assertEquals("1.0 KiB", TransferFormat.bytes(1024))
+        assertEquals("1m 5s", TransferFormat.duration(65))
+    }
+    @Test fun themesCoverDarkLightAndLegacyMigration() {
+        assertTrue(TerminalPalette.entries.size >= 40)
+        assertTrue(TerminalPalette.entries.any { it.isLight })
+        assertTrue(TerminalPalette.entries.any { !it.isLight })
+        assertEquals(TerminalPalette.MINT, TerminalPalette.fromName("MINT"))
+        assertEquals(TerminalPalette.VESPER_DARK, TerminalPalette.fromName("UNKNOWN"))
+    }
+}

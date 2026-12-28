@@ -180,14 +180,3 @@ import java.util.Date
             enabled = !busy && name.isNotBlank() && secret.isNotEmpty()) { Text(tr(R.string.save)) } },
         dismissButton = { TextButton(close) { Text(tr(R.string.cancel)) } })
 }
-@Composable private fun SnippetEditor(initial: Snippet, close: () -> Unit, save: (Snippet) -> Unit) {
-    var name by remember { mutableStateOf(initial.name) }
-    var command by remember { mutableStateOf(initial.command) }
-    AlertDialog(onDismissRequest = close, title = { Text(tr(if (initial.name.isBlank()) R.string.new_snippet else R.string.edit)) },
-        text = { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedTextField(name, { name = it }, label = { Text(tr(R.string.name)) }, singleLine = true)
-            Ltr { OutlinedTextField(command, { command = it }, label = { Text(tr(R.string.snippet_command)) }, minLines = 3, maxLines = 7) }
-        } },
-        confirmButton = { Button(onClick = { save(initial.copy(name = name.trim(), command = command)) }, enabled = name.isNotBlank() && command.isNotBlank()) { Text(tr(R.string.save)) } },
-        dismissButton = { TextButton(close) { Text(tr(R.string.cancel)) } })
-}
