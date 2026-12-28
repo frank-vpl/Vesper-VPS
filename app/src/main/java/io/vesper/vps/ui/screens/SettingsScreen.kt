@@ -13,6 +13,13 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
+import io.vesper.vps.BuildConfig
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
@@ -34,6 +41,7 @@ import io.vesper.vps.ui.components.*
     val context = LocalContext.current
     var notificationGranted by remember { mutableStateOf(Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) }
     val requestNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { notificationGranted = it }
+    var showThemes by remember { mutableStateOf(false) }
     var languageMenu by remember { mutableStateOf(false) }
     var backupMode by remember { mutableStateOf<Boolean?>(null) }
     var pendingPassword by remember { mutableStateOf("") }
@@ -53,9 +61,9 @@ import io.vesper.vps.ui.components.*
         item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         listOf(Appearance.DARK to R.string.dark, Appearance.LIGHT to R.string.light, Appearance.SYSTEM to R.string.system).forEach { (appearance, id) ->
-                            FilterChip(p.appearance == appearance, { model.preferences { it.copy(appearance = appearance) } }, { Text(tr(id), maxLines = 1) })
+                            item { FilterChip(p.appearance == appearance, { model.preferences { it.copy(appearance = appearance) } }, { Text(tr(id), maxLines = 1) }) }
                         }
                     }
                     HorizontalDivider()
@@ -75,14 +83,33 @@ import io.vesper.vps.ui.components.*
                             }
                         }
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(tr(R.string.font_size), Modifier.weight(1f)); Text("${p.fontSize} sp")
-                    }
-                    Text(tr(R.string.terminal_theme), style = MaterialTheme.typography.labelLarge)
-                    TerminalThemeGrid(p.palette, Modifier.fillMaxWidth().heightIn(max = 430.dp)) { selected ->
-                        model.preferences { it.copy(palette = selected) }
-                    }
+                }
+            }
+        }
+        item { SectionHeading(tr(R.string.terminal)) }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     var font by remember(p.fontSize) { mutableFloatStateOf(p.fontSize.toFloat()) }
+                    val theme = p.palette
+                    Surface(onClick = { showThemes = true }, color = Color(theme.background), shape = MaterialTheme.shapes.medium) {
+                        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Outlined.Palette, tr(R.string.terminal_theme), tint = Color(theme.accent), modifier = Modifier.size(20.dp))
+                                Spacer(Modifier.width(10.dp))
+                                Text(theme.display, color = Color(theme.foreground), style = MaterialTheme.typography.titleSmall,
+                                    modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Icon(Icons.Outlined.ExpandMore, null, tint = Color(theme.accent))
+                            }
+                            Ltr {
+                                Text("root@vesper:~# uptime\n 09:41   up 16 days\n~ $ ▌", color = Color(theme.foreground), fontFamily = FontFamily.Monospace,
+                                    fontSize = font.sp, lineHeight = (font * 1.32f).sp, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(tr(R.string.font_size), Modifier.weight(1f)); Text(font.toInt().toString() + " sp", color = MaterialTheme.colorScheme.primary)
+                    }
                     Slider(font, { font = it }, valueRange = 10f..22f, steps = 11,
                         onValueChangeFinished = { model.preferences { it.copy(fontSize = font.toInt()) } })
                 }
@@ -125,7 +152,10 @@ import io.vesper.vps.ui.components.*
                 }
             }
         }
-        item { InfoCard(Icons.Outlined.Info, tr(R.string.about), "Vesper VPS 0.2.0 • Android 6+\n" + tr(R.string.terminal_detail)) }
+        item { InfoCard(Icons.Outlined.Info, tr(R.string.about), "Vesper VPS " + BuildConfig.VERSION_NAME + " • Android 6+\n" + tr(R.string.terminal_detail)) }
+    }
+    if (showThemes) TerminalThemeDialog(p.palette, { showThemes = false }) { theme ->
+        model.preferences { it.copy(palette = theme) }
     }
     backupMode?.let { export ->
         var password by remember(export) { mutableStateOf("") }
@@ -148,12 +178,12 @@ import io.vesper.vps.ui.components.*
 }
 @Composable private fun SettingSwitch(title: String, description: String, value: Boolean, change: (Boolean) -> Unit) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth().toggleable(value = value, role = Role.Switch, onValueChange = change).padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(title, style = MaterialTheme.typography.titleSmall)
                 Text(description, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
-            Switch(value, change)
+            Switch(value, onCheckedChange = null)
         }
     }
 }

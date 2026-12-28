@@ -2,6 +2,16 @@
 
 All notable changes to Vesper VPS are documented here.
 
+## [0.3.0] - 2026-12-28
+
+### Added
+
+- Full-screen terminal with direct input, session switcher, two extended keyboard layouts, output search, paste review and pinch zoom.
+- Bounded VT screen with row sharing, ANSI colors, alternate screen handling, application cursor keys and resize support.
+- Session-specific redraws, blocking SSH reads on IO, ordered writes and debounced PTY resizing.
+- Updated Fleet, searchable Toolkit, SFTP breadcrumbs and folder search, live appearance preview and translations across eight locales.
+- Standalone terminal checks, resource validation and two offline Android Studio previews.
+
 ## [0.2.0] - 2026-12-28
 
 ### Added

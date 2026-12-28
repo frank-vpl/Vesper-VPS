@@ -1,8 +1,8 @@
 <resources>
     <style name="Theme.Vesper" parent="Theme.AppCompat.DayNight.NoActionBar">
-        <item name="android:windowBackground">#101719</item>
+        <item name="android:windowBackground">#101322</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowActionModeOverlay">true</item>
-        <item name="android:colorAccent">#73E2BE</item>
+        <item name="android:colorAccent">#61E1B1</item>
     </style>
 </resources>

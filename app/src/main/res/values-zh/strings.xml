@@ -193,4 +193,18 @@
     <string name="run_snippet">运行</string>
     <string name="hide_ip">隐藏 IP 地址</string>
     <string name="hide_ip_detail">在列表中遮蔽 IP，例如 *****.89。编辑表单和连接仍使用真实地址。</string>
+    <string name="keyboard">系统键盘</string>
+    <string name="more_keys">切换按键组</string>
+    <string name="new_session">新建会话</string>
+    <string name="close_session">断开此会话并关闭其隧道？</string>
+    <string name="clear_output">清空本地终端屏幕和回滚记录？</string>
+    <string name="find_output">查找并复制输出</string>
+    <string name="review_input">插入会在终端中输入文本。发送还会按下回车键。隐藏输入不会记录在最近命令中。</string>
+    <string name="editor_history">此处显示本次打开编辑器时输入的命令。按 ↑ 查看 Shell 历史记录。</string>
+    <string name="reset_filters">重置筛选条件</string>
+    <string name="search_files">搜索此文件夹</string>
+    <string name="fullscreen">全屏</string>
+    <string name="exit_fullscreen">退出全屏</string>
+    <string name="input_too_long">文本超过 32,768 个字符。请粘贴较短的片段。</string>
+    <string name="output_too_long">请缩小搜索范围，复制少于 200,000 个字符。</string>
 </resources>

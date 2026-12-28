@@ -1,15 +1,18 @@
 # Validation record
 
-## Verified in this workspace
+## Verified for this source update
 
-- Kotlin 2.2.21 standalone JVM compilation of domain, data, SSH manager, strict host-key repository, terminal buffer and key generator against JSch 0.2.26, coroutines and JSON. Android-only classes were supplied by minimal JVM harness stubs; these stubs are **not** shipped in the application and are not Android integration tests.
-- 9 JUnit checks: versioned vault round-trip; invalid host rejection; duplicate host ID rejection; encrypted ZIP round-trip plus wrong-passphrase rejection; terminal escape and carriage-return processing; bounded scrollback; SSH endpoint parsing and rejection; RSA private/public key generation with JSch identity parsing; bounded reconnect backoff.
-- 164 resource keys in each of 8 languages, all referenced Android string IDs exist, XML parsed successfully.
-- Official Gradle wrapper JAR checksum matches the downloaded Gradle 8.13 wrapper checksum; distribution SHA-256 pinned in wrapper properties.
+- Confirmed the source baseline against all 87 files from commit b32c741d92427989b748284e0841bb049a6e894c.
+- Compiled the Java terminal engine and standalone checks with JDK 21 using Java 17 source and bytecode settings. Checked cursor movement, rendering attributes, erase commands, partial escape sequences, split UTF-16 surrogates, wide cells, alternate screens, reflow, pinned scrollback and copy-on-write frames.
+- Tested 50,000 deterministic randomized operations, 100,000 output lines, and another 5,000 writes with concurrent frame access and resizing. A 24-row frame exposed 24 visible rows with the total buffer capped at 1,500.
+- Parsed the Kotlin and Gradle Kotlin source with Tree-sitter. Parsed XML and verified references and key parity for 208 string keys across eight locales.
+- Checked the wrapper JAR against the checksum included in the repository.
 
-## Not verified here
+## Limitations
 
-The workspace had insufficient writable disk to install the Android toolchain (SDK, build tools, Gradle distribution and dependencies). No APK was built, installed, signed, or launched. No live server was accessed, no Android device/emulator tests were run, and no UI screenshots were rendered. The standalone core tests do not establish Android runtime, Compose compilation, security, or SSH interoperability.
+The Gradle wrapper could not fetch the Gradle 9.4.1 distribution in the build environment. The Android SDK was unavailable. Kotlin type checking, Android compilation, Gradle JUnit, lint, device and emulator testing, signing, live SSH/SFTP, and end-to-end performance measurements remain pending. Syntax parsing and standalone JVM tests cannot establish Android integration or application speed. No live server was accessed.
+
+Run the commands in [Building](Building.md) and use the checks below before release.
 
 ## Release test checklist
 
@@ -22,7 +25,10 @@ The workspace had insufficient writable disk to install the Android toolchain (S
 | SSH trust | Unknown key shows exact independently verifiable SHA-256; rejection blocks; accepted pin persists; changed key blocks even on retry |
 | Auth | Test password, RSA PEM, encrypted private key and modern OpenSSH key types; test failed auth and passphrase |
 | Reconnect | Switch Wi-Fi/cellular, airplane mode, packet loss and server restart; no commands replay and no tunnels persist silently |
-| Terminal | UTF-8, ANSI split chunks, line erase, control keys, password masking; document limitations for vim/top/tmux and raw keyboard |
+| Terminal | Direct IME and hardware keys, Ctrl+C, Tab, shell history, masked editor, multiline review, rapid input, alternate screens and pinch zoom |
+| Session controls | Back keeps a shell open, plus creates an independent shell, session switcher preserves output, disconnect targets only the selected shell |
+| Terminal layout | Verify keyboard animation, transient bars, rotation, small landscape windows, long press, scrollback and follow mode |
+| Performance | Compare frame times, input latency, allocations and battery use against the original build on the same devices |
 | Key vault | Device Keystore works from API 23 onward; failure preserves file; relaunch and rotation preserve data |
 | Backup | Wrong passphrase/malformed ZIP/nonmatching entry/oversize file fail without mutation; restore closes sessions and clears trust keys |
 | SFTP | Select a local test fixture, upload, download, compare checksum externally; test existing destination, interruption and partial file handling |

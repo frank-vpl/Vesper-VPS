@@ -10,7 +10,7 @@ android {
         minSdk = 23
         targetSdk = 37
         versionCode = (findProperty("vesperCode") as String?)?.toIntOrNull() ?: 100
-        versionName = (findProperty("vesperVersion") as String?) ?: "0.2.0"
+        versionName = (findProperty("vesperVersion") as String?) ?: "0.3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { compose = true; buildConfig = true }

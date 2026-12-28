@@ -1,13 +1,29 @@
 package io.vesper.vps.ui.screens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -37,9 +53,10 @@ import io.vesper.vps.ui.VesperViewModel
 import io.vesper.vps.ui.components.*
 import kotlinx.coroutines.launch
 
-@Composable fun SessionsScreen(sessions: List<TerminalSession>, selectedId: String?, vault: Vault, model: VesperViewModel,
-    select: (String) -> Unit, openFleet: () -> Unit, reconnect: (Host) -> Unit) {
-    var panel by rememberSaveable(selectedId) { mutableStateOf("terminal") }
+@Composable fun SessionsScreen(
+    sessions: List<TerminalSession>, selectedId: String?, vault: Vault, model: VesperViewModel,
+    select: (String) -> Unit, openFleet: () -> Unit, reconnect: (Host) -> Unit
+) {
     val session = sessions.firstOrNull { it.id == selectedId } ?: sessions.lastOrNull()
     if (session == null) {
         Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
@@ -50,213 +67,269 @@ import kotlinx.coroutines.launch
         }
         return
     }
-    Column(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(tr(R.string.sessions), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            FilledTonalIconButton(openFleet) { Icon(Icons.Outlined.Add, tr(R.string.connect)) }
-            IconButton(onClick = { model.ssh.close(session.id) }) { Icon(Icons.Outlined.Close, tr(R.string.disconnect)) }
-        }
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            items(sessions, key = { it.id }) { s ->
-                val activeTab = s.id == session.id
-                Surface(onClick = { select(s.id) }, shape = MaterialTheme.shapes.large,
-                    color = if (activeTab) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
-                    modifier = Modifier.border(1.dp, if (activeTab) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.large)) {
-                    Row(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Dot(if (s.state == ConnectionState.CONNECTED) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary)
-                        OsIcon(s.host.os, 23.dp)
-                        Text(s.host.name, maxLines = 1, fontWeight = if (activeTab) FontWeight.Bold else FontWeight.Normal)
-                        Icon(Icons.Outlined.Close, tr(R.string.disconnect), modifier = Modifier.size(16.dp).clickable { model.ssh.close(s.id) })
-                    }
-                }
-            }
-        }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Column(Modifier.weight(1f)) {
-                Text(session.host.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Ltr { Text(session.host.displayAddress(vault.preferences.hideIp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            }
-            StatusPill(session.state)
-        }
+    key(session.id) {
+        var panel by rememberSaveable { mutableIntStateOf(R.string.terminal) }
         val connected = session.state == ConnectionState.CONNECTED
-        if (session.state == ConnectionState.ERROR || session.state == ConnectionState.CLOSED) {
-            val message = when (session.failure) {
-                Failure.AUTHENTICATION -> R.string.auth_failed
-                Failure.HOST_CHANGED -> R.string.host_changed
-                Failure.PROTOCOL -> R.string.protocol_failed
-                Failure.NETWORK -> R.string.network_failed
-                else -> R.string.closed
-            }
-            InfoCard(Icons.Outlined.Info, tr(R.string.status), tr(message)) {
-                TextButton(onClick = { reconnect(session.host); model.ssh.close(session.id) }) { Text(tr(R.string.retry)) }
-            }
-        }
-        val panels = listOf("terminal" to R.string.terminal, "files" to R.string.files, "metrics" to R.string.metrics, "tunnels" to R.string.tunnels)
-        Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
-            Row(Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                panels.forEach { (key, label) ->
-                    val activePanel = panel == key
-                    Button(onClick = { panel = key }, enabled = key == "terminal" || connected, modifier = Modifier.weight(1f),
-                        shape = MaterialTheme.shapes.medium, contentPadding = PaddingValues(horizontal = 2.dp, vertical = 8.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (activePanel) MaterialTheme.colorScheme.primary else Color.Transparent,
-                            contentColor = if (activePanel) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant)) {
-                        Text(tr(label), maxLines = 1, style = MaterialTheme.typography.labelLarge)
+        LaunchedEffect(connected) { if (!connected) panel = R.string.terminal }
+        BackHandler(panel != R.string.terminal) { panel = R.string.terminal }
+        if (panel == R.string.terminal || !connected) {
+            TerminalPanel(session, sessions, vault, model, select, openFleet, reconnect) { panel = it }
+        } else {
+            Surface(Modifier.fillMaxSize()) {
+                Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        IconButton({ panel = R.string.terminal }) { Icon(Icons.Outlined.KeyboardArrowLeft, tr(R.string.terminal)) }
+                        Column(Modifier.weight(1f)) {
+                            Text(tr(panel), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            Text(session.host.label(vault.preferences.hideIp), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        StatusPill(session.state)
                     }
-                }
-            }
-        }
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (panel == "terminal" || !connected) {
-                TerminalPanel(session, vault.preferences, vault.snippets, model)
-            } else when (panel) {
-                "files" -> SftpPanel(session.id, model)
-                "metrics" -> MetricsPanel(session.id, model)
-                "tunnels" -> TunnelsPanel(session, model)
-            }
-        }
-    }
-}
-
-@Composable private fun TerminalPanel(session: TerminalSession, preferences: Preferences, snippets: List<Snippet>, model: VesperViewModel) {
-    var input by remember(session.id) { mutableStateOf("") }
-    var secretInput by remember(session.id) { mutableStateOf(false) }
-    var follow by rememberSaveable(session.id) { mutableStateOf(true) }
-    var showSnippets by remember { mutableStateOf(false) }
-    var showKeys by rememberSaveable(session.id) { mutableStateOf(true) }
-    var showHistory by remember { mutableStateOf(false) }
-    var showThemes by remember { mutableStateOf(false) }
-    var ctrl by remember(session.id) { mutableStateOf(false) }
-    var alt by remember(session.id) { mutableStateOf(false) }
-    var shift by remember(session.id) { mutableStateOf(false) }
-    var editingSnippet by remember { mutableStateOf<Snippet?>(null) }
-    var deletingSnippet by remember { mutableStateOf<Snippet?>(null) }
-    val history = remember(session.id) { mutableStateListOf<String>() }
-    val clipboard = LocalClipboardManager.current
-    val theme = preferences.palette
-    val terminalBackground = Color(theme.background)
-    val terminalForeground = Color(theme.foreground)
-    val terminalAccent = Color(theme.accent)
-    val connected = session.state == ConnectionState.CONNECTED
-    val output = remember(session.text, preferences.lowPower) {
-        session.text.takeLast(if (preferences.lowPower) 35_000 else 100_000).split('\n')
-    }
-    val listState = rememberLazyListState()
-    LaunchedEffect(output, follow) { if (follow && output.isNotEmpty()) listState.scrollToItem(output.lastIndex) }
-    fun send() {
-        if (connected) {
-            if (!secretInput && input.isNotBlank()) {
-                history.remove(input); history.add(0, input)
-                while (history.size > 25) history.removeAt(history.lastIndex)
-            }
-            model.send(session.id, input + "\n"); input = ""
-        }
-    }
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        Surface(color = terminalBackground, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth().weight(1f)
-            .border(1.dp, terminalAccent.copy(alpha = .35f), MaterialTheme.shapes.large)) {
-            Column {
-                Row(Modifier.fillMaxWidth().background(Color(theme.surface)).padding(horizontal = 10.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Dot(if (connected) terminalAccent else Color(theme.muted))
-                    Spacer(Modifier.width(7.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(session.host.name, color = terminalForeground, style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold, maxLines = 1)
-                        Ltr { Text("${session.host.displayAddress(preferences.hideIp)} • ${theme.display}",
-                            color = Color(theme.muted), style = MaterialTheme.typography.labelSmall, maxLines = 1) }
-                    }
-                    IconButton(onClick = { showThemes = true }) { Icon(Icons.Outlined.Palette, tr(R.string.terminal_theme), tint = terminalAccent) }
-                    IconButton(onClick = { follow = !follow }) {
-                        Icon(if (follow) Icons.Outlined.VerticalAlignBottom else Icons.Outlined.PauseCircleOutline,
-                            tr(R.string.follow), tint = if (follow) terminalAccent else Color(theme.muted))
-                    }
-                    IconButton(onClick = { clipboard.setText(AnnotatedString(session.text)); model.report(R.string.output_copied) }) {
-                        Icon(Icons.Outlined.ContentCopy, tr(R.string.copy_output), tint = terminalForeground)
-                    }
-                    IconButton(onClick = { model.ssh.clear(session.id) }) { Icon(Icons.Outlined.DeleteSweep, tr(R.string.clear), tint = terminalForeground) }
-                }
-                Ltr {
-                    BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
-                        val cols = (maxWidth.value / (preferences.fontSize * .65f)).toInt()
-                        val rows = (maxHeight.value / (preferences.fontSize * 1.65f)).toInt()
-                        LaunchedEffect(session.id, connected, cols, rows) { if (connected) model.ssh.resize(session.id, cols, rows) }
-                        LazyColumn(state = listState, modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp)) {
-                            items(output.size) { i ->
-                                SelectionContainer {
-                                    Text(output[i].ifEmpty { " " }, color = terminalForeground, fontFamily = FontFamily.Monospace,
-                                        fontSize = preferences.fontSize.sp, lineHeight = (preferences.fontSize * 1.42f).sp)
-                                }
-                            }
+                    HorizontalDivider()
+                    Spacer(Modifier.height(8.dp))
+                    Box(Modifier.weight(1f)) {
+                        when (panel) {
+                            R.string.files -> SftpPanel(session.id, model)
+                            R.string.metrics -> MetricsPanel(session.id, model)
+                            R.string.tunnels -> TunnelsPanel(session, model)
                         }
                     }
                 }
             }
         }
-        Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
-            Row(Modifier.padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { showKeys = !showKeys }) {
-                    Icon(Icons.Outlined.Keyboard, tr(R.string.extra_keyboard),
-                        tint = if (showKeys) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                IconButton(onClick = { showThemes = true }) { Icon(Icons.Outlined.Palette, tr(R.string.terminal_theme)) }
-                IconButton(onClick = { showSnippets = true }) { Icon(Icons.Outlined.Code, tr(R.string.snippets)) }
-                IconButton(onClick = { showHistory = true }) { Icon(Icons.Outlined.History, tr(R.string.recent)) }
-                IconButton(onClick = { clipboard.getText()?.text?.let { input += it.replace('\n', ' ') } }) {
-                    Icon(Icons.Outlined.ContentPaste, tr(R.string.paste))
-                }
-                IconButton(onClick = { model.preferences { it.copy(fontSize = (it.fontSize - 1).coerceIn(10, 22)) } }) {
-                    Icon(Icons.Outlined.TextDecrease, "-")
-                }
-                IconButton(onClick = { model.preferences { it.copy(fontSize = (it.fontSize + 1).coerceIn(10, 22)) } }) {
-                    Icon(Icons.Outlined.TextIncrease, "+")
-                }
+    }
+}
+
+private enum class Popup { MENU, SESSIONS, NEW, CLOSE, COPY, CLEAR, EDIT, RECENT, SNIPPETS, COLORS }
+
+@Composable private fun TerminalPanel(
+    session: TerminalSession, sessions: List<TerminalSession>, vault: Vault, model: VesperViewModel,
+    select: (String) -> Unit, fleet: () -> Unit, connect: (Host) -> Unit, panel: (Int) -> Unit
+) {
+    val preferences = vault.preferences
+    val theme = preferences.palette
+    val connected = session.state == ConnectionState.CONNECTED
+    val context = LocalContext.current
+    val owner = LocalLifecycleOwner.current
+    val window = LocalActivity.current?.window
+    var fullScreen by rememberSaveable { mutableStateOf(false) }
+    val immersive = fullScreen
+    DisposableEffect(window, immersive) {
+        val bars = window?.let { WindowCompat.getInsetsController(it, it.decorView) }
+        val previous = bars?.systemBarsBehavior
+        if (immersive && bars != null) {
+            bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            bars.hide(WindowInsetsCompat.Type.systemBars())
+        }
+        onDispose {
+            if (immersive && bars != null) {
+                bars.show(WindowInsetsCompat.Type.systemBars())
+                if (previous != null) bars.systemBarsBehavior = previous
             }
         }
-        if (showKeys) TerminalKeyboard(theme, connected, ctrl, alt, shift,
-            { c, a, sh -> ctrl = c; alt = a; shift = sh }) { model.send(session.id, it) }
-        Row(Modifier.fillMaxWidth().padding(bottom = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    }
+    val feed = remember(session.id) { model.ssh.terminal(session.id) } ?: return
+    val surface = remember(context, feed) { TerminalSurface(context, feed.buffer) }
+    val clipboard = LocalClipboardManager.current
+    var extra by rememberSaveable { mutableStateOf(false) }
+    var following by remember { mutableStateOf(true) }
+    var popup by remember { mutableStateOf<Popup?>(null) }
+    var input by remember { mutableStateOf("") }
+    var mask by remember { mutableStateOf(false) }
+    var output by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(popup, feed) {
+        if (popup == Popup.COPY && output == null) {
+            output = withContext(Dispatchers.Default) { feed.buffer.snapshot() }
+        }
+    }
+    var modifiers by remember { mutableStateOf(emptySet<String>()) }
+    val history = remember { mutableStateListOf<String>() }
+    val ime = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val label = session.host.label(preferences.hideIp)
+    val snippets = vault.snippets
+    var editingSnippet by remember { mutableStateOf<Snippet?>(null) }
+    var deletingSnippet by remember { mutableStateOf<Snippet?>(null) }
+    LaunchedEffect(feed, owner, preferences.lowPower) {
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            feed.changes.collect {
+                surface.postInvalidateOnAnimation()
+                delay(if (preferences.lowPower) 100L else 16L)
+            }
+        }
+    }
+    LaunchedEffect(connected) {
+        if (!connected) { extra = false; modifiers = emptySet() }
+    }
+    BackHandler(immersive && !extra && popup == null) { fullScreen = false }
+    BackHandler(extra && popup == null) { extra = false }
+    fun showPopup(value: Popup) { if (ime) surface.hideIme(); popup = value }
+    fun dismiss() { popup = null }
+    fun review(value: String) {
+        if (value.length > 32768) {
+            model.report(R.string.input_too_long)
+            return
+        }
+        input = value.filterNot { it.isISOControl() && it !in "\r\n\t" }
+            .replace(Regex("[\\r\\n\\t]+"), " ")
+        mask = false
+        showPopup(Popup.EDIT)
+    }
+    fun send(text: String) {
+        if (!connected || text.isEmpty()) return
+        surface.follow()
+        model.send(session.id, text)
+    }
+    fun stroke(key: String, ctrl: Boolean = false, alt: Boolean = false, shift: Boolean = false) {
+        if (key == "Ctrl" || key == "Alt" || key == "Shift") {
+            modifiers = if (key in modifiers) modifiers - key else modifiers + key
+        } else {
+            send(TerminalKeys.sequence(key, ctrl || "Ctrl" in modifiers, alt || "Alt" in modifiers,
+                shift || "Shift" in modifiers, feed.buffer.applicationKeys()))
+            modifiers = emptySet()
+        }
+    }
+    fun androidKeyboard() {
+        extra = false
+        if (ime) surface.hideIme() else surface.showIme()
+    }
+    fun copy(value: String) {
+        clipboard.setText(AnnotatedString(value))
+        model.report(R.string.output_copied)
+        dismiss()
+    }
+    fun paste() {
+        val value = clipboard.getText()?.text
+        if (!value.isNullOrEmpty()) review(value) else model.report(R.string.no_items)
+    }
+    fun submit(enter: Boolean) {
+        if (!mask && input.isNotBlank()) {
+            history.remove(input)
+            history.add(0, input)
+            if (history.size > 25) history.removeAt(history.lastIndex)
+        }
+        send(input + if (enter) "\r" else "")
+        input = ""; mask = false; dismiss()
+    }
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color(theme.background))) {
+        val compact = maxHeight < 220.dp
+        val available = (maxHeight - if (compact) 46.dp else 58.dp).coerceAtLeast(0.dp)
+        Column(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                AndroidView(factory = { surface }, modifier = Modifier.fillMaxSize(), update = { view ->
+                    view.onKey = { key, ctrl, alt, shift -> stroke(key, ctrl, alt, shift) }
+                    view.onCommit = { text ->
+                        if (text.length == 1 && modifiers.isNotEmpty()) stroke(text)
+                        else { modifiers = emptySet(); send(text) }
+                    }
+                    view.onReview = { review(it) }
+                    view.onTap = { extra = false; surface.showIme() }
+                    view.onFont = { size -> if (size != preferences.fontSize) model.preferences { it.copy(fontSize = size) } }
+                    view.onSize = { width, height -> model.ssh.resize(session.id, width, height) }
+                    view.onSelect = { line -> output = line.takeIf { it.isNotBlank() }; showPopup(Popup.COPY) }
+                    view.onFollow = { following = it }
+                    view.configure(theme, preferences.fontSize, connected)
+                })
+                if (!following) {
+                    FilledTonalIconButton({ surface.follow() }, Modifier.align(Alignment.BottomEnd).padding(10.dp)) {
+                        Icon(Icons.Outlined.VerticalAlignBottom, tr(R.string.follow))
+                    }
+                }
+                if (!connected) ConnectionBanner(session, Modifier.align(Alignment.Center), theme) {
+                    model.ssh.close(session.id)
+                    connect(if (session.failure == Failure.AUTHENTICATION) session.host.copy(credentialId = null) else session.host)
+                }
+            }
             Ltr {
-                OutlinedTextField(input, { value ->
-                        // Sticky Ctrl/Alt also applies to the system keyboard: Ctrl+I sends HT (0x09),
-                        // Ctrl+K sends VT (0x0B), and every Ctrl+A-Z maps to its control code.
-                        val added = value.removePrefix(input)
-                        if ((ctrl || alt) && added.length == 1 && value.length == input.length + 1) {
-                            model.send(session.id, TerminalKeys.sequence(added, ctrl, alt, shift))
-                            ctrl = false; alt = false; shift = false
-                        } else input = value
-                    }, modifier = Modifier.weight(1f), enabled = connected, singleLine = true,
-                    placeholder = { Text(tr(if (secretInput) R.string.password else R.string.command)) },
-                    visualTransformation = if (secretInput) PasswordVisualTransformation() else VisualTransformation.None,
-                    trailingIcon = { IconButton(onClick = { secretInput = !secretInput }) {
-                        Icon(if (secretInput) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, tr(R.string.secret_input))
-                    } },
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send, keyboardType = if (secretInput) KeyboardType.Password else KeyboardType.Text),
-                    keyboardActions = KeyboardActions(onSend = { send() }), textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace))
+                SessionDock(session, label, sessions.size, theme, compact, ime,
+                    back = { surface.hideIme(); fleet() }, switch = { showPopup(Popup.SESSIONS) },
+                    close = { showPopup(Popup.CLOSE) }, add = { showPopup(Popup.NEW) }, keyboard = { androidKeyboard() })
+                if (!compact || extra) {
+                    TerminalKeyboard(theme, extra, connected, modifiers,
+                        Modifier.heightIn(max = if (extra) available * .62f else 50.dp),
+                        key = { stroke(it) }, toggle = {
+                            if (!extra) surface.hideIme()
+                            extra = !extra
+                        }, snippets = { showPopup(Popup.SNIPPETS) }, history = { showPopup(Popup.RECENT) },
+                        themes = { showPopup(Popup.COLORS) }, paste = { paste() }, tools = { showPopup(Popup.MENU) })
+                }
             }
-            FilledIconButton(onClick = { send() }, enabled = connected) { Icon(Icons.Outlined.Send, tr(R.string.send)) }
         }
     }
-    if (showThemes) TerminalThemeDialog(theme, { showThemes = false }) { selected ->
-        model.preferences { it.copy(palette = selected) }
+
+    when (popup) {
+        Popup.CLOSE -> ConfirmDialog(tr(R.string.disconnect), tr(R.string.close_session) + "\n" + label,
+            { dismiss() }, {
+                model.ssh.close(session.id)
+                val next = sessions.lastOrNull { it.id != session.id }
+                if (next != null) select(next.id) else fleet()
+            }, tr(R.string.disconnect))
+        Popup.CLEAR -> ConfirmDialog(tr(R.string.clear), tr(R.string.clear_output), { dismiss() },
+            { model.ssh.clear(session.id); surface.follow() }, tr(R.string.clear))
+        Popup.NEW -> HostPicker(vault, session.host, { dismiss() }, { dismiss(); fleet() }) {
+            dismiss(); connect(it)
+        }
+        Popup.SESSIONS, Popup.MENU -> SessionMenu(session, sessions, preferences, popup == Popup.SESSIONS,
+            dismiss = { dismiss() }, select = { dismiss(); select(it) }, showPopup = { value ->
+                when (value) {
+                    Popup.COPY -> { output = null; showPopup(value) }
+                    Popup.EDIT -> review("")
+                    else -> showPopup(value)
+                }
+            }, panel = { dismiss(); panel(it) }, font = { change ->
+                model.preferences { it.copy(fontSize = (it.fontSize + change).coerceIn(10,22)) }
+            }, paste = { paste() }, keys = { dismiss(); surface.hideIme(); extra = !extra },
+            immersive = immersive, toggleScreen = { dismiss(); fullScreen = !fullScreen })
+        Popup.COPY -> output?.let { text ->
+            OutputDialog(text, { output = null; dismiss() }) { copy(it); output = null }
+        }
+        Popup.EDIT -> AlertDialog(onDismissRequest = { input = ""; dismiss() },
+            title = { Text(tr(R.string.command)) },
+            text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Ltr {
+                    OutlinedTextField(input, { input = it.filterNot(Char::isISOControl).take(32768) },
+                        modifier = Modifier.fillMaxWidth(), singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                        visualTransformation = if (mask) PasswordVisualTransformation() else VisualTransformation.None,
+                        trailingIcon = { IconButton({ mask = !mask }) {
+                            Icon(if (mask) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, tr(R.string.secret_input))
+                        } },
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done,
+                            keyboardType = if (mask) KeyboardType.Password else KeyboardType.Text),
+                        keyboardActions = KeyboardActions(onDone = { if (connected) submit(false) }))
+                }
+                Text(tr(R.string.review_input), style = MaterialTheme.typography.bodySmall)
+            } },
+            confirmButton = { Button({ submit(true) }, enabled = connected && input.isNotEmpty()) { Text(tr(R.string.send)) } },
+            dismissButton = { TextButton({ submit(false) }, enabled = connected && input.isNotEmpty()) { Text(tr(R.string.insert)) } })
+        Popup.COLORS -> TerminalThemeDialog(theme, { dismiss() }) { selected ->
+            model.preferences { it.copy(palette = selected) }
+        }
+        Popup.RECENT -> AlertDialog(onDismissRequest = { dismiss() }, title = { Text(tr(R.string.recent)) },
+            text = { Column(Modifier.heightIn(max = 350.dp).verticalScroll(rememberScrollState())) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("↑", "↓").forEach { arrow ->
+                        OutlinedButton({ stroke(arrow); dismiss() }, enabled = connected, modifier = Modifier.weight(1f)) {
+                            Text(arrow, fontSize = 20.sp)
+                        }
+                    }
+                }
+                if (history.isEmpty()) Text(tr(R.string.editor_history), style = MaterialTheme.typography.bodyMedium)
+                history.forEach { command -> TextButton({ review(command) }) { Text(command, maxLines = 2) } }
+            } }, confirmButton = { TextButton({ dismiss() }) { Text(tr(R.string.close)) } },
+            dismissButton = { TextButton({ history.clear(); dismiss() }) { Text(tr(R.string.clear)) } })
+        else -> Unit
     }
-    if (showHistory) AlertDialog(onDismissRequest = { showHistory = false }, title = { Text(tr(R.string.recent)) },
-        text = { Column(Modifier.heightIn(max = 350.dp).verticalScroll(rememberScrollState())) {
-            if (history.isEmpty()) Text(tr(R.string.no_items))
-            history.forEach { command -> TextButton(onClick = { input = command; showHistory = false }) { Text(command, maxLines = 2) } }
-        } }, confirmButton = { TextButton(onClick = { showHistory = false }) { Text(tr(R.string.close)) } },
-        dismissButton = { TextButton(onClick = { history.clear(); showHistory = false }) { Text(tr(R.string.clear)) } })
-    if (showSnippets) AlertDialog(onDismissRequest = { showSnippets = false }, title = { Text(tr(R.string.snippets)) },
-        text = { Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(tr(R.string.snippet_detail), style = MaterialTheme.typography.bodySmall)
-            Button(onClick = { editingSnippet = Snippet() }, modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.Outlined.Add, null); Spacer(Modifier.width(6.dp)); Text(tr(R.string.new_snippet))
+    if (popup == Popup.SNIPPETS) AlertDialog(onDismissRequest = { dismiss() }, title = { Text(tr(R.string.snippets)) },
+        text = { LazyColumn(Modifier.heightIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            item { Text(tr(R.string.snippet_detail), style = MaterialTheme.typography.bodySmall) }
+            item {
+                Button(onClick = { editingSnippet = Snippet() }, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Outlined.Add, null); Spacer(Modifier.width(6.dp)); Text(tr(R.string.new_snippet))
+                }
             }
-            if (snippets.isEmpty()) Text(tr(R.string.no_items))
-            snippets.forEach { s ->
+            if (snippets.isEmpty()) item { Text(tr(R.string.no_items)) }
+            items(snippets, key = { it.id }) { s ->
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -269,12 +342,11 @@ import kotlinx.coroutines.launch
                         Ltr { Text(s.command, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace), maxLines = 4) }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(onClick = {
-                                input = s.command.trim().replace(Regex("\\s*\\n\\s*"), "; ")
-                                showSnippets = false
+                                review(s.command.trim().replace(Regex("\\s*\\n\\s*"), "; "))
                             }, modifier = Modifier.weight(1f)) { Text(tr(R.string.insert)) }
                             Button(onClick = {
-                                if (connected) model.send(session.id, s.command.trimEnd() + "\n")
-                                showSnippets = false
+                                send(s.command.trimEnd() + "\r")
+                                dismiss()
                             }, enabled = connected, modifier = Modifier.weight(1f)) {
                                 Icon(Icons.Outlined.PlayArrow, null); Spacer(Modifier.width(4.dp)); Text(tr(R.string.run_snippet))
                             }
@@ -282,7 +354,7 @@ import kotlinx.coroutines.launch
                     }
                 }
             }
-        } }, confirmButton = { TextButton(onClick = { showSnippets = false }) { Text(tr(R.string.close)) } })
+        } }, confirmButton = { TextButton(onClick = { dismiss() }) { Text(tr(R.string.close)) } })
     editingSnippet?.let { snippet ->
         SnippetEditor(snippet, { editingSnippet = null }) { saved -> model.saveSnippet(saved); editingSnippet = null }
     }
@@ -290,6 +362,210 @@ import kotlinx.coroutines.launch
         ConfirmDialog(tr(R.string.delete), tr(R.string.delete_warning), { deletingSnippet = null },
             { model.deleteSnippet(snippet.id) }, tr(R.string.delete))
     }
+}
+
+@Composable private fun SessionDock(
+    session: TerminalSession, label: String, count: Int, theme: TerminalPalette, compact: Boolean, ime: Boolean,
+    back: () -> Unit, switch: () -> Unit, close: () -> Unit, add: () -> Unit, keyboard: () -> Unit
+) {
+    val accent = Color(theme.accent)
+    val bg = lerp(Color(theme.surface), if (theme.isLight) Color.Black else Color.White, .075f)
+    val shape = RoundedCornerShape(13.dp)
+    val size = if (compact) 38.dp else 42.dp
+    @Composable fun DockButton(symbol: ImageVector, title: Int, enabled: Boolean = true, action: () -> Unit) {
+        Box(Modifier.size(size).clip(shape).background(bg).clickable(enabled = enabled, onClick = action),
+            contentAlignment = Alignment.Center) {
+            Icon(symbol, tr(title), tint = if (enabled) accent else Color(theme.muted), modifier = Modifier.size(23.dp))
+        }
+    }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = if (compact) 4.dp else 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+        DockButton(Icons.Outlined.KeyboardArrowLeft, R.string.fleet, action = back)
+        Row(Modifier.weight(1f).height(size).clip(shape)
+            .background(lerp(Color(theme.background), accent, .15f)), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f).fillMaxHeight().clickable(onClickLabel = tr(R.string.sessions), onClick = switch)
+                .padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (count > 1) Text(count.toString(), color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                else Icon(if (session.host.os == Os.UBUNTU) Icons.Outlined.DonutLarge else Icons.Outlined.Terminal,
+                    tr(R.string.sessions), tint = accent, modifier = Modifier.size(17.dp))
+                Text(session.host.user + "@" + label, color = accent, fontWeight = FontWeight.Medium, fontSize = 14.sp,
+                    overflow = TextOverflow.Ellipsis, maxLines = 1, modifier = Modifier.weight(1f))
+                Icon(Icons.Outlined.ExpandLess, null, tint = accent, modifier = Modifier.size(16.dp))
+            }
+            Box(Modifier.size(size).clickable(onClick = close), contentAlignment = Alignment.Center) {
+                Icon(Icons.Outlined.Close, tr(R.string.disconnect), tint = accent, modifier = Modifier.size(19.dp))
+            }
+        }
+        DockButton(Icons.Outlined.Add, R.string.new_session, action = add)
+        DockButton(if (ime) Icons.Outlined.KeyboardHide else Icons.Outlined.Keyboard, R.string.keyboard,
+            session.state == ConnectionState.CONNECTED, keyboard)
+    }
+}
+
+@Composable private fun ConnectionBanner(
+    session: TerminalSession, modifier: Modifier, theme: TerminalPalette, retry: () -> Unit
+) {
+    val failed = session.state == ConnectionState.ERROR || session.state == ConnectionState.CLOSED
+    val accent = Color(theme.accent)
+    Column(modifier.padding(12.dp).clip(RoundedCornerShape(18.dp)).background(Color(theme.surface))
+        .verticalScroll(rememberScrollState()).padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (!failed) CircularProgressIndicator(Modifier.size(24.dp), color = accent, strokeWidth = 2.dp)
+        Text(stateLabel(session.state), fontWeight = FontWeight.Bold, color = Color(theme.foreground))
+        if (failed) {
+            val message = when (session.failure) {
+                Failure.AUTHENTICATION -> R.string.auth_failed
+                Failure.HOST_CHANGED -> R.string.host_changed
+                Failure.PROTOCOL -> R.string.protocol_failed
+                Failure.NETWORK -> R.string.network_failed
+                else -> null
+            }
+            if (message != null) Text(tr(message), color = Color(theme.foreground), style = MaterialTheme.typography.bodyMedium)
+            Button(retry) { Text(tr(R.string.retry)) }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable private fun SessionMenu(
+    current: TerminalSession, sessions: List<TerminalSession>, prefs: Preferences, sessionsFirst: Boolean,
+    dismiss: () -> Unit, select: (String) -> Unit, showPopup: (Popup) -> Unit, panel: (Int) -> Unit,
+    font: (Int) -> Unit, paste: () -> Unit, keys: () -> Unit,
+    immersive: Boolean, toggleScreen: () -> Unit
+) {
+    val active = current.state == ConnectionState.CONNECTED
+    ModalBottomSheet(onDismissRequest = dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 22.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            item {
+                SectionHeading(tr(if (sessionsFirst) R.string.sessions else R.string.terminal)) {
+                    FilledTonalIconButton({ showPopup(Popup.NEW) }) { Icon(Icons.Outlined.Add, tr(R.string.new_session)) }
+                }
+            }
+            if (sessionsFirst) {
+                items(sessions, key = { it.id }) { session ->
+                    val selected = session.id == current.id
+                    Surface(onClick = { select(session.id) }, shape = MaterialTheme.shapes.medium,
+                        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh) {
+                        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            OsIcon(session.host.os, 36.dp)
+                            Column(Modifier.weight(1f)) {
+                                Text(session.host.label(prefs.hideIp), fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Ltr { Text(session.host.displayAddress(prefs.hideIp), style = MaterialTheme.typography.bodySmall,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                            }
+                            if (selected) Icon(Icons.Outlined.Check, tr(R.string.terminal), tint = MaterialTheme.colorScheme.primary)
+                            else StatusPill(session.state)
+                        }
+                    }
+                }
+                item { HorizontalDivider(Modifier.padding(vertical = 5.dp)) }
+            }
+            item {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(R.string.files to Icons.Outlined.Folder, R.string.metrics to Icons.Outlined.ShowChart,
+                        R.string.tunnels to Icons.Outlined.AltRoute).forEach { (title, icon) ->
+                        Surface(onClick = { panel(title) }, enabled = active, modifier = Modifier.weight(1f),
+                            shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                            Column(Modifier.padding(vertical = 13.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Icon(icon, null, tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)
+                                Text(tr(title), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+            }
+            item {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(tr(R.string.font_size), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                    IconButton({ font(-1) }, enabled = prefs.fontSize > 10) { Icon(Icons.Outlined.Remove, "−") }
+                    Text(prefs.fontSize.toString(), style = MaterialTheme.typography.titleMedium)
+                    IconButton({ font(1) }, enabled = prefs.fontSize < 22) { Icon(Icons.Outlined.Add, "+") }
+                }
+            }
+            item {
+                @Composable fun Action(icon: ImageVector, title: Int, enabled: Boolean = true, action: () -> Unit) {
+                    DropdownMenuItem(text = { Text(tr(title)) }, leadingIcon = { Icon(icon, null) },
+                        enabled = enabled, onClick = action, contentPadding = PaddingValues(horizontal = 8.dp))
+                }
+                if (!sessionsFirst) Action(Icons.Outlined.Layers, R.string.sessions) { showPopup(Popup.SESSIONS) }
+                Action(if (immersive) Icons.Outlined.FullscreenExit else Icons.Outlined.Fullscreen,
+                    if (immersive) R.string.exit_fullscreen else R.string.fullscreen, action = toggleScreen)
+                Action(Icons.Outlined.GridView, R.string.extra_keyboard, active, keys)
+                Action(Icons.Outlined.Edit, R.string.command, active) { showPopup(Popup.EDIT) }
+                Action(Icons.Outlined.ContentPaste, R.string.paste, active, paste)
+                Action(Icons.Outlined.Search, R.string.find_output) { showPopup(Popup.COPY) }
+                Action(Icons.Outlined.Code, R.string.snippets) { showPopup(Popup.SNIPPETS) }
+                Action(Icons.Outlined.History, R.string.recent) { showPopup(Popup.RECENT) }
+                Action(Icons.Outlined.Palette, R.string.terminal_theme) { showPopup(Popup.COLORS) }
+                Action(Icons.Outlined.DeleteSweep, R.string.clear) { showPopup(Popup.CLEAR) }
+                Action(Icons.Outlined.Close, R.string.disconnect) { showPopup(Popup.CLOSE) }
+            }
+        }
+    }
+}
+
+@Composable private fun HostPicker(
+    vault: Vault, current: Host, dismiss: () -> Unit, fleet: () -> Unit, connect: (Host) -> Unit
+) {
+    var query by remember { mutableStateOf("") }
+    val hosts = remember(query, vault.hosts, current) {
+        (listOf(current) + vault.hosts.sortedByDescending { it.lastUsed }).distinctBy { it.id }.filter {
+            it.name.contains(query, true) || it.address.contains(query, true) || it.group.contains(query, true)
+        }
+    }
+    AlertDialog(onDismissRequest = dismiss, title = { Text(tr(R.string.new_session)) }, text = {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(query, { query = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text(tr(R.string.search_hosts), maxLines = 1) }, leadingIcon = { Icon(Icons.Outlined.Search, null) })
+            LazyColumn(Modifier.heightIn(max = 350.dp)) {
+                items(hosts, key = { it.id }) { host ->
+                    Row(Modifier.fillMaxWidth().clickable { connect(host) }.padding(vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        OsIcon(host.os, 38.dp)
+                        Column(Modifier.weight(1f)) {
+                            Text(host.label(vault.preferences.hideIp), fontWeight = FontWeight.SemiBold,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Ltr { Text(host.displayAddress(vault.preferences.hideIp), style = MaterialTheme.typography.bodySmall,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        }
+                        Icon(Icons.Outlined.Add, tr(R.string.new_session))
+                    }
+                }
+                if (hosts.isEmpty()) item { Text(tr(R.string.no_results)) }
+            }
+        }
+    }, confirmButton = { TextButton(fleet) { Text(tr(R.string.fleet)) } },
+        dismissButton = { TextButton(dismiss) { Text(tr(R.string.cancel)) } })
+}
+
+@Composable private fun OutputDialog(text: String, dismiss: () -> Unit, copy: (String) -> Unit) {
+    var query by remember { mutableStateOf("") }
+    val lines = remember(text) { text.lines() }
+    val matches = remember(lines, query) { if (query.isBlank()) lines else lines.filter { it.contains(query, true) } }
+    val tooLong = remember(matches) { matches.sumOf { it.length + 1 } > 200000 }
+    AlertDialog(onDismissRequest = dismiss, title = { Text(tr(R.string.find_output)) }, text = {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
+                leadingIcon = { Icon(Icons.Outlined.Search, null) }, trailingIcon = { Text(matches.size.toString()) })
+            Ltr {
+                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 380.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    items(matches) { line ->
+                        SelectionContainer {
+                            Text(line.ifEmpty { " " }, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+            if (tooLong) Text(tr(R.string.output_too_long), style = MaterialTheme.typography.bodySmall)
+        }
+    }, confirmButton = { Button({ copy(matches.joinToString("\n")) },
+            enabled = matches.isNotEmpty() && !tooLong) { Text(tr(R.string.copy_output)) } },
+        dismissButton = { TextButton(dismiss) { Text(tr(R.string.close)) } })
 }
 
 @Composable fun TrustDialog(session: TerminalSession, model: VesperViewModel) {
@@ -358,6 +634,42 @@ import kotlinx.coroutines.launch
                     }
                 }
             }
+        }
+    }
+}
+
+// Both Android Studio previews use the production view and controls with offline sample data.
+@androidx.compose.ui.tooling.preview.Preview(widthDp = 360, heightDp = 740, showBackground = true)
+@Composable private fun CompactTerminalPreview() = TerminalPreview(false)
+
+@androidx.compose.ui.tooling.preview.Preview(widthDp = 360, heightDp = 740, showBackground = true)
+@Composable private fun ExpandedTerminalPreview() = TerminalPreview(true)
+
+@Composable private fun TerminalPreview(expanded: Boolean) {
+    val theme = TerminalPalette.VESPER_DARK
+    val host = remember { Host(name = "northstar", address = "northstar.example.invalid", os = Os.UBUNTU) }
+    val session = remember { TerminalSession("preview", host, ConnectionState.CONNECTED) }
+    val buffer = remember {
+        io.vesper.vps.ssh.TerminalBuffer().apply {
+            resize(51, 40)
+            append("Welcome to Ubuntu 24.04 LTS (GNU/Linux x86_64)\r\n\r\n")
+            append("  System information\r\n\r\n")
+            append("  System load:  0.21      Processes:  137\r\n")
+            append("  Disk usage:   12%       Users:      1\r\n")
+            append("  Memory usage: 36%       Swap:       0%\r\n\r\n")
+            append("Last login: Mon Dec 28 00:25:19 UTC\r\n")
+            append("root@northstar:~# uptime -p\r\n")
+            append("up 3 days, 17 hours, 4 minutes\r\n")
+            append("root@northstar:~# ")
+        }
+    }
+    VesperTheme(Appearance.DARK) {
+        Column(Modifier.fillMaxSize().background(Color(theme.background))) {
+            AndroidView(factory = { TerminalSurface(it, buffer) }, modifier = Modifier.fillMaxWidth().weight(1f),
+                update = { it.configure(theme, Preferences().fontSize, true) })
+            SessionDock(session, host.name, 1, theme, false, false, {}, {}, {}, {}, {})
+            TerminalKeyboard(theme, expanded, true, emptySet(), Modifier.heightIn(max = 400.dp),
+                {}, {}, {}, {}, {}, {}, {})
         }
     }
 }

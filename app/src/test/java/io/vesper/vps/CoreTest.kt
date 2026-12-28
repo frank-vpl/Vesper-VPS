@@ -13,6 +13,7 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 
 class CoreTest {
+    @Test fun terminalRegressionSuite() { TerminalChecks.main(emptyArray()) }
     @Test fun versionedVaultRoundTrip() {
         val c = Credential(name = "Test identity", secret = "not-a-real-password")
         val host = Host(name = "Test", address = "example.invalid", credentialId = c.id, os = Os.DEBIAN)
@@ -142,5 +143,23 @@ class AddressMaskTest {
         val host = Host(name = "H", address = "203.0.113.89")
         assertEquals("root@*****.89:22", host.displayAddress(true))
         assertEquals("root@203.0.113.89:22", host.displayAddress(false))
+    }
+}
+
+class FullScreenTerminalTest {
+    @Test fun applicationCursorModeAndShortcuts() {
+        assertEquals("\u001bOA", TerminalKeys.sequence("↑", application = true))
+        assertEquals("\u001b[1;5A", TerminalKeys.sequence("↑", ctrl = true, application = true))
+        assertEquals("\u001b[Z", TerminalKeys.sequence("Shift+Tab"))
+        assertEquals("\u0018\u0018", TerminalKeys.sequence("^XX"))
+        assertEquals("\u0000", TerminalKeys.sequence("Space", ctrl = true))
+        assertEquals("\u001f", TerminalKeys.sequence("^_"))
+        assertEquals("\u007f", TerminalKeys.sequence("Backspace"))
+    }
+    @Test fun quickConnectAliasesRespectAddressMasking() {
+        val quick = requireNotNull(QuickConnect.parse("ssh admin@203.0.113.89"))
+        assertEquals("*****.89", quick.label(true))
+        assertEquals("203.0.113.89", quick.label(false))
+        assertEquals("Northstar", quick.copy(name = "Northstar").label(true))
     }
 }

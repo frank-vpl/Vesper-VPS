@@ -8,6 +8,8 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
@@ -35,6 +37,19 @@ import java.util.concurrent.atomic.AtomicBoolean
     val scope = rememberCoroutineScope()
     var path by remember(id) { mutableStateOf(".") }
     var entries by remember(id) { mutableStateOf(emptyList<RemoteFile>()) }
+    var search by remember(id) { mutableStateOf(false) }
+    var query by remember(id) { mutableStateOf("") }
+    val matches = remember(entries, query) {
+        if (query.isBlank()) entries else entries.filter { it.name.contains(query.trim(), true) }
+    }
+    val listState = rememberLazyListState()
+    val crumbs = remember(path) {
+        val parts = path.split('/').filter { it.isNotBlank() && it != "." }
+        listOf("/" to "/") + parts.mapIndexed { index, part -> part to parts.take(index + 1).joinToString("/", prefix = "/") }
+    }
+    val trailState = rememberLazyListState()
+    LaunchedEffect(path) { trailState.scrollToItem(crumbs.lastIndex) }
+    LaunchedEffect(query, path) { listState.scrollToItem(0) }
     var loading by remember { mutableStateOf(false) }
     var download by remember { mutableStateOf<RemoteFile?>(null) }
     var folder by remember { mutableStateOf(false) }
@@ -58,7 +73,11 @@ import java.util.concurrent.atomic.AtomicBoolean
         if (loading) return
         loading = true
         scope.launch {
-            try { val result = model.ssh.list(id, target); path = result.first; entries = result.second }
+            try {
+                val result = model.ssh.list(id, target)
+                if (path != result.first) { query = ""; search = false }
+                path = result.first; entries = result.second
+            }
             catch (_: Exception) { model.report(R.string.operation_failed) }
             finally { loading = false }
         }
@@ -68,7 +87,7 @@ import java.util.concurrent.atomic.AtomicBoolean
         progress = TransferProgress(name, 0, total, uploading = uploading, queued = queued)
         return { done, expected ->
             val now = System.currentTimeMillis()
-            if (now - last >= 120 || done >= expected) {
+            if (now - last >= 120 || (expected > 0 && done >= expected)) {
                 last = now
                 progress = progress?.copy(name = name, transferred = done, total = expected, queued = queued)
                     ?: TransferProgress(name, done, expected, uploading = uploading, queued = queued)
@@ -136,15 +155,27 @@ import java.util.concurrent.atomic.AtomicBoolean
     }
 
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Outlined.Folder, null, tint = MaterialTheme.colorScheme.primary)
-                Ltr { Text(path, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)) }
-                Text(entries.size.toString(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
+            Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Ltr {
+                    LazyRow(Modifier.weight(1f), state = trailState, verticalAlignment = Alignment.CenterVertically) {
+                        items(crumbs, key = { it.second }) { (name, destination) ->
+                            TextButton({ load(destination) }, enabled = !busy, contentPadding = PaddingValues(horizontal = 7.dp)) {
+                                if (name == "/") Icon(Icons.Outlined.Folder, tr(R.string.remote_path), modifier = Modifier.size(18.dp))
+                                else Icon(Icons.Outlined.ChevronRight, null, modifier = Modifier.size(16.dp))
+                                Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 170.dp))
+                            }
+                        }
+                    }
+                }
+                Text(matches.size.toString(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                IconButton({ search = !search; query = "" }) {
+                    Icon(if (search) Icons.Outlined.Close else Icons.Outlined.Search, tr(R.string.search_files))
+                }
             }
         }
+        if (search) OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
+            placeholder = { Text(tr(R.string.search_files)) }, leadingIcon = { Icon(Icons.Outlined.Search, null) })
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             FilledTonalIconButton(onClick = { load(path.trimEnd('/').substringBeforeLast('/', "").ifBlank { "/" }) }, enabled = !busy) { Icon(Icons.Outlined.DriveFolderUpload, tr(R.string.parent_directory)) }
             FilledTonalIconButton(onClick = { load(path) }, enabled = !busy) { Icon(Icons.Outlined.Refresh, tr(R.string.refresh)) }
@@ -163,23 +194,26 @@ import java.util.concurrent.atomic.AtomicBoolean
                             Text((if (p.uploading) tr(R.string.uploading) else tr(R.string.downloading)) + " • " + p.name,
                                 fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             val speed = p.bytesPerSecond(); val eta = p.etaSeconds()
-                            Text("${p.percent}% • ${TransferFormat.bytes(p.transferred)} / ${TransferFormat.bytes(p.total)}" +
+                            val size = TransferFormat.bytes(p.transferred) +
+                                if (p.total > 0) " / " + TransferFormat.bytes(p.total) else ""
+                            Text(size +
                                 (if (speed > 0) " • ${TransferFormat.bytes(speed)}/s" else "") +
                                 (if (eta != null && eta > 0) " • ${TransferFormat.duration(eta)}" else "") +
                                 (if (p.queued > 0) " • ${p.queued} " + tr(R.string.queued_files) else ""),
                                 style = MaterialTheme.typography.bodySmall)
                         }
-                        Text("${p.percent}%", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        if (p.total > 0) Text("${p.percent}%", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     }
-                    LinearProgressIndicator(progress = { p.fraction }, modifier = Modifier.fillMaxWidth())
+                    if (p.total > 0) LinearProgressIndicator(progress = { p.fraction }, modifier = Modifier.fillMaxWidth())
+                    else LinearProgressIndicator(Modifier.fillMaxWidth())
                     OutlinedButton(onClick = { cancelFlag.set(true) }, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Outlined.Close, null); Spacer(Modifier.width(6.dp)); Text(tr(R.string.cancel_transfer))
                     }
                 }
             }
         }
-        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(entries, key = { it.path }) { entry ->
+        LazyColumn(Modifier.weight(1f), state = listState, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(matches, key = { it.path }) { entry ->
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
                     modifier = Modifier.combinedClickable(enabled = !busy,
                         onClick = { if (entry.directory) load(entry.path) else { download = entry; saveFile.launch(entry.name) } },
@@ -190,7 +224,7 @@ import java.util.concurrent.atomic.AtomicBoolean
                     }
                 }
             }
-            if (entries.isEmpty() && !busy) item { EmptyState(Icons.Outlined.Folder, tr(R.string.no_items)) }
+            if (matches.isEmpty() && !busy) item { EmptyState(Icons.Outlined.Folder, tr(if (query.isBlank()) R.string.no_items else R.string.no_results)) }
         }
     }
 

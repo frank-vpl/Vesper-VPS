@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.Intent
 import android.content.ContextWrapper
 import androidx.compose.foundation.isSystemInDarkTheme
-import android.os.Build
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
@@ -15,6 +14,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -46,7 +47,8 @@ private enum class Destination(val title: Int, val icon: androidx.compose.ui.gra
     LaunchedEffect(model, context) {
         model.notice.collect { message -> snackbar.showSnackbar(context.getString(message)) }
     }
-    val lightBars = vault.preferences.appearance == Appearance.LIGHT ||
+    val inSession = route == Destination.SESSIONS && sessions.isNotEmpty() && ready && !unavailable
+    val lightBars = if (inSession) vault.preferences.palette.isLight else vault.preferences.appearance == Appearance.LIGHT ||
         (vault.preferences.appearance == Appearance.SYSTEM && !isSystemInDarkTheme())
     LaunchedEffect(vault.preferences.secureScreen, lightBars, ready) {
         val window = generateSequence(context) { value -> (value as? ContextWrapper)?.baseContext?.takeIf { it !== value } }
@@ -77,11 +79,14 @@ private enum class Destination(val title: Int, val icon: androidx.compose.ui.gra
             }
         } else BoxWithConstraints(Modifier.fillMaxSize()) {
             val wide = maxWidth >= 700.dp
+            val navigationState = rememberSaveableStateHolder()
             Scaffold(
+                containerColor = if (inSession) Color(vault.preferences.palette.background) else MaterialTheme.colorScheme.background,
+                contentWindowInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout),
                 modifier = Modifier.fillMaxSize(),
                 snackbarHost = { SnackbarHost(snackbar) },
                 bottomBar = {
-                    if (!wide) NavigationBar {
+                    if (!wide && !inSession) NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 0.dp) {
                         Destination.entries.forEach { dest ->
                             NavigationBarItem(selected = route == dest, onClick = { route = dest }, icon = {
                                 if (dest == Destination.SESSIONS && sessions.isNotEmpty()) BadgedBox(badge = { Badge { Text(sessions.size.toString()) } }) { Icon(dest.icon, null) }
@@ -91,8 +96,8 @@ private enum class Destination(val title: Int, val icon: androidx.compose.ui.gra
                     }
                 }
             ) { padding ->
-                Row(Modifier.fillMaxSize().padding(padding).imePadding()) {
-                    if (wide) {
+                Row(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
+                    if (wide && !inSession) {
                         NavigationRail {
                             Spacer(Modifier.height(12.dp))
                             Destination.entries.forEach { dest ->
@@ -103,27 +108,29 @@ private enum class Destination(val title: Int, val icon: androidx.compose.ui.gra
                         VerticalDivider()
                     }
                     Box(Modifier.weight(1f).fillMaxHeight()) {
-                        when (route) {
-                            Destination.FLEET -> FleetScreen(vault, sessions, model) { host ->
-                                val existing = sessions.lastOrNull { it.host.id == host.id && it.state !in setOf(ConnectionState.ERROR, ConnectionState.CLOSED) }
-                                val saved = vault.credentials.firstOrNull { it.id == host.credentialId }
-                                if (existing != null) { selectedId = existing.id; route = Destination.SESSIONS }
-                                else if (saved != null) model.connect(host, saved)?.let { selectedId = it; route = Destination.SESSIONS }
-                                else connecting = host
-                            }
-                            Destination.SESSIONS -> SessionsScreen(sessions, selectedId, vault, model, { selectedId = it },
-                                { route = Destination.FLEET }, { host ->
+                        navigationState.SaveableStateProvider(route.name) {
+                            when (route) {
+                                Destination.FLEET -> FleetScreen(vault, sessions, model) { host ->
+                                    val existing = sessions.lastOrNull { it.host.id == host.id && it.state !in setOf(ConnectionState.ERROR, ConnectionState.CLOSED) }
                                     val saved = vault.credentials.firstOrNull { it.id == host.credentialId }
-                                    if (saved != null) model.connect(host, saved)?.let { selectedId = it } else connecting = host
-                                })
-                            Destination.TOOLKIT -> ToolkitScreen(vault, model)
-                            Destination.SETTINGS -> SettingsScreen(vault.preferences, model, working)
+                                    if (existing != null) { selectedId = existing.id; route = Destination.SESSIONS }
+                                    else if (saved != null) model.connect(host, saved)?.let { selectedId = it; route = Destination.SESSIONS }
+                                    else connecting = host
+                                }
+                                Destination.SESSIONS -> SessionsScreen(sessions, selectedId, vault, model, { selectedId = it },
+                                    { route = Destination.FLEET }, { host ->
+                                        val saved = vault.credentials.firstOrNull { it.id == host.credentialId }
+                                        if (saved != null) model.connect(host, saved)?.let { selectedId = it } else connecting = host
+                                    })
+                                Destination.TOOLKIT -> ToolkitScreen(vault, model)
+                                Destination.SETTINGS -> SettingsScreen(vault.preferences, model, working)
+                            }
                         }
                     }
                 }
             }
         }
-        connecting?.let { host -> ConnectDialog(host, vault.credentials, { connecting = null }) { c ->
+        connecting?.let { host -> ConnectDialog(host, vault.credentials, vault.preferences.hideIp, { connecting = null }) { c ->
             model.connect(host, c)?.let { selectedId = it; route = Destination.SESSIONS }
         } }
         sessions.firstOrNull { it.state == ConnectionState.TRUST_REQUIRED && it.trust != null }?.let { TrustDialog(it, model) }

@@ -193,4 +193,18 @@
     <string name="run_snippet">Ausführen</string>
     <string name="hide_ip">IP-Adressen ausblenden</string>
     <string name="hide_ip_detail">IPs in Listen maskieren, zum Beispiel *****.89. Bearbeitungsformulare und Verbindungen nutzen die echte Adresse.</string>
+    <string name="keyboard">Systemtastatur</string>
+    <string name="more_keys">Tastensatz wechseln</string>
+    <string name="new_session">Neue Sitzung</string>
+    <string name="close_session">Diese Sitzung trennen und ihre Tunnel schließen?</string>
+    <string name="clear_output">Lokale Terminalanzeige und Verlauf löschen?</string>
+    <string name="find_output">Ausgabe durchsuchen und kopieren</string>
+    <string name="review_input">Einfügen schreibt den Text in die Shell. Senden drückt zusätzlich die Eingabetaste. Maskierte Eingaben erscheinen nicht im Verlauf.</string>
+    <string name="editor_history">Hier erscheinen die Befehle aus dem Editor für diese Ansicht. ↑ öffnet den Shell-Verlauf.</string>
+    <string name="reset_filters">Filter zurücksetzen</string>
+    <string name="search_files">Ordner durchsuchen</string>
+    <string name="fullscreen">Vollbild</string>
+    <string name="exit_fullscreen">Vollbild beenden</string>
+    <string name="input_too_long">Mehr als 32.768 Zeichen. Füge einen kleineren Abschnitt ein.</string>
+    <string name="output_too_long">Grenze die Suche auf weniger als 200.000 Zeichen ein.</string>
 </resources>

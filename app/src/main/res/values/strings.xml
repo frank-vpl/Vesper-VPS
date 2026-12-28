@@ -100,4 +100,18 @@
     <string name="run_snippet">Run</string>
     <string name="hide_ip">Hide IP addresses</string>
     <string name="hide_ip_detail">Mask IPs in lists, for example *****.89. Edit forms and connections still use the real address.</string>
+    <string name="keyboard">System keyboard</string>
+    <string name="more_keys">Switch key sets</string>
+    <string name="new_session">New session</string>
+    <string name="close_session">Disconnect this session and close its tunnels?</string>
+    <string name="clear_output">Clear the local terminal and its scrollback?</string>
+    <string name="find_output">Find and copy output</string>
+    <string name="review_input">Insert types the text into the shell. Send also presses Enter. Masked input stays out of recent commands.</string>
+    <string name="editor_history">Commands from the editor appear here during this visit. Use ↑ for shell history.</string>
+    <string name="reset_filters">Reset filters</string>
+    <string name="search_files">Search this folder</string>
+    <string name="fullscreen">Full screen</string>
+    <string name="exit_fullscreen">Exit full screen</string>
+    <string name="input_too_long">Text exceeds 32,768 characters. Paste a smaller section.</string>
+    <string name="output_too_long">Narrow the search to copy fewer than 200,000 characters.</string>
 </resources>

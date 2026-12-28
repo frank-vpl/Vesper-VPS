@@ -34,6 +34,7 @@ data class Host(
     val lastUsed: Long = 0
 ) {
     val endpoint: String get() = "${address.lowercase()}:$port"
+    fun label(hideIp: Boolean) = if (hideIp && name.equals(address, ignoreCase = true)) AddressMask.mask(address) else name
     val displayAddress: String get() = displayAddress(false)
     fun displayAddress(hideIp: Boolean): String {
         val shown = if (hideIp) AddressMask.mask(address) else if (':' in address) "[$address]" else address
@@ -61,7 +62,7 @@ data class Preferences(
     val keepAlive: Boolean = true,
     val lowPower: Boolean = false,
     val secureScreen: Boolean = true,
-    val fontSize: Int = 13,
+    val fontSize: Int = 11,
     val palette: TerminalPalette = TerminalPalette.VESPER_DARK,
     val hideIp: Boolean = true
 )
@@ -85,7 +86,7 @@ enum class Failure { NONE, NETWORK, AUTHENTICATION, HOST_CHANGED, PROTOCOL, CLOS
 data class TrustRequest(val endpoint: String, val key: String, val fingerprint: String)
 data class TerminalSession(
     val id: String, val host: Host, val state: ConnectionState = ConnectionState.CONNECTING,
-    val text: String = "", val failure: Failure = Failure.NONE, val attempt: Int = 0,
+    val failure: Failure = Failure.NONE, val attempt: Int = 0,
     val trust: TrustRequest? = null, val forwards: List<Forward> = emptyList()
 )
 data class Forward(val localPort: Int, val remoteHost: String, val remotePort: Int)

@@ -24,29 +24,33 @@ import io.vesper.vps.R
 import io.vesper.vps.domain.*
 
 private val Dark = darkColorScheme(
-    primary = Color(0xFF82E8C4), onPrimary = Color(0xFF073629),
-    primaryContainer = Color(0xFF17463B), onPrimaryContainer = Color(0xFFB2F9DE),
-    secondary = Color(0xFFF4CB89), onSecondary = Color(0xFF422B09),
-    background = Color(0xFF101719), onBackground = Color(0xFFEDF4F1),
-    surface = Color(0xFF101719), onSurface = Color(0xFFEDF4F1),
-    surfaceVariant = Color(0xFF273435), onSurfaceVariant = Color(0xFFAFBFBB),
-    surfaceContainer = Color(0xFF1A2627), surfaceContainerHigh = Color(0xFF202D2F),
-    outline = Color(0xFF51615F), outlineVariant = Color(0xFF33413F), error = Color(0xFFFFB4AB)
+    primary = Color(0xFF61E1B1), onPrimary = Color(0xFF082C26),
+    primaryContainer = Color(0xFF173F3C), onPrimaryContainer = Color(0xFF9AF7D4),
+    secondary = Color(0xFFF6C77C), onSecondary = Color(0xFF38260C),
+    secondaryContainer = Color(0xFF2C344C), onSecondaryContainer = Color(0xFFE0E7FF),
+    background = Color(0xFF101322), onBackground = Color(0xFFF4F6FF),
+    surface = Color(0xFF101322), onSurface = Color(0xFFF4F6FF),
+    surfaceVariant = Color(0xFF262D45), onSurfaceVariant = Color(0xFFA9B3CF),
+    surfaceContainerLowest = Color(0xFF0D101D), surfaceContainerLow = Color(0xFF161A2C),
+    surfaceContainer = Color(0xFF1B2034), surfaceContainerHigh = Color(0xFF232A41),
+    surfaceContainerHighest = Color(0xFF2A334F),
+    outline = Color(0xFF76829F), outlineVariant = Color(0xFF303952), error = Color(0xFFFF9DA3)
 )
 private val Light = lightColorScheme(
-    primary = Color(0xFF006B52), onPrimary = Color.White,
-    primaryContainer = Color(0xFFB8F4DB), onPrimaryContainer = Color(0xFF07392B),
-    secondary = Color(0xFF875D12), background = Color(0xFFF5FAF7), onBackground = Color(0xFF142522),
-    surface = Color(0xFFF5FAF7), onSurface = Color(0xFF142522),
-    surfaceVariant = Color(0xFFDCE9E4), onSurfaceVariant = Color(0xFF40524D),
-    surfaceContainer = Color(0xFFE9F2EE), surfaceContainerHigh = Color(0xFFDFEBE5),
-    outline = Color(0xFF71837C), outlineVariant = Color(0xFFC9D8D1)
+    primary = Color(0xFF00684F), onPrimary = Color.White,
+    primaryContainer = Color(0xFFBDF4DF), onPrimaryContainer = Color(0xFF054535),
+    secondary = Color(0xFF915906), secondaryContainer = Color(0xFFDFE8FC), onSecondaryContainer = Color(0xFF24334F),
+    background = Color(0xFFF2F5FB), onBackground = Color(0xFF162039),
+    surface = Color(0xFFF7F9FF), onSurface = Color(0xFF162039),
+    surfaceVariant = Color(0xFFE3E9F5), onSurfaceVariant = Color(0xFF505D76),
+    surfaceContainerLow = Color.White, surfaceContainer = Color.White, surfaceContainerHigh = Color(0xFFEAF0FA),
+    surfaceContainerHighest = Color(0xFFE1E9F7), outline = Color(0xFF7987A2), outlineVariant = Color(0xFFD8E1F0)
 )
 @Composable fun VesperTheme(appearance: Appearance, content: @Composable () -> Unit) {
     val dark = appearance == Appearance.DARK || (appearance == Appearance.SYSTEM && androidx.compose.foundation.isSystemInDarkTheme())
     MaterialTheme(colorScheme = if (dark) Dark else Light,
         shapes = Shapes(extraSmall = RoundedCornerShape(8.dp), small = RoundedCornerShape(12.dp),
-            medium = RoundedCornerShape(18.dp), large = RoundedCornerShape(24.dp), extraLarge = RoundedCornerShape(30.dp)),
+            medium = RoundedCornerShape(16.dp), large = RoundedCornerShape(20.dp), extraLarge = RoundedCornerShape(26.dp)),
         content = content)
 }
 
@@ -65,7 +69,7 @@ private val Light = lightColorScheme(
 }
 @Composable fun SectionHeading(title: String, action: @Composable (() -> Unit)? = null) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
         action?.invoke()
     }
 }

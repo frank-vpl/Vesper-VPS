@@ -9,18 +9,21 @@ object TerminalKeys {
     val symbols: List<Key> = listOf("|", "\\", "/", "?", "-", "_", ":", ";", "!", "@", "#", "$", "%", "^", "&", "*",
         "(", ")", "[", "]", "{", "}", "<", ">", "=", "+", "~", "`", "'", "\"", ",", ".").map { Key(it) }
 
-    fun sequence(label: String, ctrl: Boolean = false, alt: Boolean = false, shift: Boolean = false): String {
+    fun sequence(label: String, ctrl: Boolean = false, alt: Boolean = false, shift: Boolean = false, application: Boolean = false): String {
         val modifier = 1 + (if (shift) 1 else 0) + (if (alt) 2 else 0) + (if (ctrl) 4 else 0)
         fun csi(final: String) = if (modifier == 1) "\u001b[$final" else "\u001b[1;$modifier$final"
+        fun cursor(final: String) = if (application && modifier == 1) "\u001bO$final" else csi(final)
         fun tilde(code: Int) = if (modifier == 1) "\u001b[$code~" else "\u001b[$code;$modifier~"
         return when (label) {
+            "Shift+Tab" -> "\u001b[Z"
+            "^XX" -> "\u0018\u0018"
             "Esc" -> "\u001b"
             "Tab" -> if (shift) "\u001b[Z" else "\t"
             "Enter" -> "\r"
             "Backspace" -> "\u007f"
-            "Space" -> " "
-            "↑" -> csi("A"); "↓" -> csi("B"); "→" -> csi("C"); "←" -> csi("D")
-            "Home" -> csi("H"); "End" -> csi("F")
+            "Space" -> (if (alt) "\u001b" else "") + (if (ctrl) "\u0000" else " ")
+            "↑" -> cursor("A"); "↓" -> cursor("B"); "→" -> cursor("C"); "←" -> cursor("D")
+            "Home" -> cursor("H"); "End" -> cursor("F")
             "Ins" -> tilde(2); "Del" -> tilde(3); "PgUp" -> tilde(5); "PgDn" -> tilde(6)
             "F1" -> if (modifier == 1) "\u001bOP" else csi("P")
             "F2" -> if (modifier == 1) "\u001bOQ" else csi("Q")
@@ -39,6 +42,7 @@ object TerminalKeys {
 
     fun control(letter: Char): String = when (val c = letter.uppercaseChar()) {
         in 'A'..'Z' -> (c.code - 'A'.code + 1).toChar().toString()
+        ' ', '@' -> "\u0000"
         '[' -> "\u001b"; '\\' -> "\u001c"; ']' -> "\u001d"; '^' -> "\u001e"; '_' -> "\u001f"; '?' -> "\u007f"
         else -> letter.toString()
     }

@@ -193,4 +193,18 @@
     <string name="run_snippet">Çalıştır</string>
     <string name="hide_ip">IP adreslerini gizle</string>
     <string name="hide_ip_detail">Listelerde IP’leri gizle, örneğin *****.89. Düzenleme formları ve bağlantı gerçek adresi kullanır.</string>
+    <string name="keyboard">Sistem klavyesi</string>
+    <string name="more_keys">Tuş takımını değiştir</string>
+    <string name="new_session">Yeni oturum</string>
+    <string name="close_session">Bu oturumun bağlantısı kesilip tünelleri kapatılsın mı?</string>
+    <string name="clear_output">Yerel terminal ekranı ve geçmişi temizlensin mi?</string>
+    <string name="find_output">Çıktıyı ara ve kopyala</string>
+    <string name="review_input">Ekle metni kabuğa yazar. Gönder ayrıca Enter tuşuna basar. Gizli girişler son komutlara eklenmez.</string>
+    <string name="editor_history">Düzenleyicideki komutlar bu ekran açıkken burada görünür. Kabuk geçmişi için ↑ tuşunu kullanın.</string>
+    <string name="reset_filters">Filtreleri sıfırla</string>
+    <string name="search_files">Bu klasörde ara</string>
+    <string name="fullscreen">Tam ekran</string>
+    <string name="exit_fullscreen">Tam ekrandan çık</string>
+    <string name="input_too_long">Metin 32.768 karakterden uzun. Daha kısa bir bölüm yapıştırın.</string>
+    <string name="output_too_long">200.000 karakterden az kopyalamak için aramayı daraltın.</string>
 </resources>

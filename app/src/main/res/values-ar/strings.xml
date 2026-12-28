@@ -193,4 +193,18 @@
     <string name="run_snippet">تشغيل</string>
     <string name="hide_ip">إخفاء عناوين IP</string>
     <string name="hide_ip_detail">تُخفى عناوين IP في القوائم، مثل *****.89. تستخدم نماذج التحرير والاتصال العنوان الحقيقي.</string>
+    <string name="keyboard">لوحة مفاتيح النظام</string>
+    <string name="more_keys">تبديل مجموعة المفاتيح</string>
+    <string name="new_session">جلسة جديدة</string>
+    <string name="close_session">هل تريد قطع هذه الجلسة وإغلاق أنفاقها؟</string>
+    <string name="clear_output">هل تريد مسح شاشة الطرفية وسجلها المحلي؟</string>
+    <string name="find_output">البحث في المخرجات ونسخها</string>
+    <string name="review_input">يكتب الإدراج النص في الصدفة. يضغط الإرسال أيضًا على Enter. لا يُحفظ الإدخال المخفي ضمن الأوامر الأخيرة.</string>
+    <string name="editor_history">تظهر أوامر المحرر هنا خلال هذه الزيارة. استخدم ↑ لسجل الصدفة.</string>
+    <string name="reset_filters">إعادة ضبط المرشحات</string>
+    <string name="search_files">البحث في هذا المجلد</string>
+    <string name="fullscreen">ملء الشاشة</string>
+    <string name="exit_fullscreen">الخروج من ملء الشاشة</string>
+    <string name="input_too_long">يتجاوز النص ٣٢٬٧٦٨ حرفًا. ألصق جزءًا أصغر.</string>
+    <string name="output_too_long">ضيّق البحث لنسخ أقل من ٢٠٠٬٠٠٠ حرف.</string>
 </resources>

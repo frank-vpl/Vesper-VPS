@@ -2,7 +2,7 @@ package io.vesper.vps.domain
 
 /** Terminal color themes. Legacy names are kept so saved 0.1.0 preferences migrate unchanged. */
 enum class TerminalPalette(val display: String, val background: Long, val foreground: Long, val accent: Long, val surface: Long, val muted: Long) {
-    VESPER_DARK("Vesper Dark", 0xFF0A1112, 0xFFB2F3D0, 0xFF2EE6A8, 0xFF12201F, 0xFF6E8B84),
+    VESPER_DARK("Vesper Dark", 0xFF141629, 0xFF43CB92, 0xFF3AD895, 0xFF1B1F34, 0xFFA8B1CA),
     VESPER_LIGHT("Vesper Light", 0xFFF4F7F4, 0xFF17352B, 0xFF008A68, 0xFFE2EFE8, 0xFF6B7F78),
     MINT("Mint", 0xFF0A1112, 0xFFB2F3D0, 0xFF34D399, 0xFF12201F, 0xFF6E8B84),
     AMBER("Amber", 0xFF1D1710, 0xFFFFCF85, 0xFFF59E0B, 0xFF2A2115, 0xFF9A7B52),

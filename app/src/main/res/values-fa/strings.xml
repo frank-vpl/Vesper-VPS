@@ -193,4 +193,18 @@
     <string name="run_snippet">اجرا</string>
     <string name="hide_ip">پنهان کردن IPها</string>
     <string name="hide_ip_detail">IPها در لیست‌ها پوشیده می‌شوند، مثلاً *****.89. فرم ویرایش و اتصال همچنان از آدرس واقعی استفاده می‌کنند.</string>
+    <string name="keyboard">صفحه‌کلید سیستم</string>
+    <string name="more_keys">تغییر مجموعه کلیدها</string>
+    <string name="new_session">نشست جدید</string>
+    <string name="close_session">این نشست قطع شود و تونل‌های آن بسته شوند؟</string>
+    <string name="clear_output">صفحه و سابقه محلی ترمینال پاک شوند؟</string>
+    <string name="find_output">جستجو و کپی خروجی</string>
+    <string name="review_input">«درج» متن را در پوسته وارد می‌کند. «ارسال» کلید Enter را هم می‌زند. ورودی مخفی در فرمان‌های اخیر ذخیره نمی‌شود.</string>
+    <string name="editor_history">فرمان‌های ویرایشگر در این بازدید اینجا نمایش داده می‌شوند. برای تاریخچه پوسته از ↑ استفاده کنید.</string>
+    <string name="reset_filters">پاک کردن فیلترها</string>
+    <string name="search_files">جستجو در این پوشه</string>
+    <string name="fullscreen">تمام‌صفحه</string>
+    <string name="exit_fullscreen">خروج از حالت تمام‌صفحه</string>
+    <string name="input_too_long">متن بیش از ۳۲٬۷۶۸ نویسه دارد. بخش کوچک‌تری را بچسبانید.</string>
+    <string name="output_too_long">نتایج جستجو را به کمتر از ۲۰۰٬۰۰۰ نویسه محدود کنید.</string>
 </resources>

@@ -30,8 +30,20 @@ class SshManager(context: Context, private val vault: VaultRepository, private v
         @Volatile var approval: CompletableDeferred<Boolean>? = null
         @Volatile var closed = false
         val writeLock = Mutex()
-        val buffer = TerminalBuffer(if (lowPower) 600 else 1500)
+        val terminal = TerminalFeed(if (lowPower) 600 else 1500)
+        val resizeLock = Mutex()
     }
+
+    // A terminal frame never invalidates Fleet, notifications or other sessions.
+    class TerminalFeed(limit: Int) {
+        val buffer = TerminalBuffer(limit)
+        private val revision = MutableStateFlow(0L)
+        val changes = revision.asStateFlow()
+        fun invalidate() { revision.update { it + 1L } }
+        fun append(text: String) { buffer.append(text); invalidate() }
+    }
+
+    fun terminal(id: String): TerminalFeed? = runtime[id]?.terminal
 
     fun open(host: Host, credential: Credential): String {
         require(host.valid() && credential.secret.isNotEmpty())
@@ -95,37 +107,32 @@ class SshManager(context: Context, private val vault: VaultRepository, private v
                     if (rt.closed) break
                     val shell = session.openChannel("shell") as ChannelShell
                     rt.shell = shell
-                    shell.setPtyType("xterm", 80, 24, 0, 0)
+                    val buffer = rt.terminal.buffer
+                    shell.setPtyType("xterm-256color", buffer.columns(), buffer.rows(), 0, 0)
                     val input = shell.inputStream
                     rt.output = shell.outputStream
                     shell.connect(10_000)
-                    rt.buffer.append("\r\n[ SSH connected ]\r\n")
-                    update(id) { it.copy(state = ConnectionState.CONNECTED, text = rt.buffer.snapshot(), failure = Failure.NONE, attempt = 0) }
+                    buffer.newShell()
+                    rt.terminal.invalidate()
+                    update(id) { it.copy(state = ConnectionState.CONNECTED, failure = Failure.NONE, attempt = 0) }
                     record(host, "CONNECTED")
                     attempt = 0
+                    // Blocking UTF-8 reads on IO wake on input or channel close. The visible
+                    // terminal conflates refreshes independently of network packet size.
                     val reader = InputStreamReader(input, Charsets.UTF_8)
                     val chars = CharArray(4096)
-                    var dirty = false
-                    var last = 0L
-                    while (currentCoroutineContext().isActive && !rt.closed && session.isConnected) {
-                        if (reader.ready()) {
-                            val n = reader.read(chars)
-                            if (n < 0) break
-                            rt.buffer.append(String(chars, 0, n))
-                            dirty = true
-                        } else if (shell.isClosed) break else delay(if (vault.state.value.preferences.lowPower) 65 else 30)
-                        val now = android.os.SystemClock.elapsedRealtime()
-                        if (dirty && now - last >= (if (vault.state.value.preferences.lowPower) 140 else 70)) {
-                            update(id) { it.copy(text = rt.buffer.snapshot()) }; last = now; dirty = false
-                        }
+                    while (currentCoroutineContext().isActive && !rt.closed) {
+                        val n = reader.read(chars)
+                        if (n < 0) break
+                        if (n > 0) rt.terminal.append(String(chars, 0, n))
                     }
-                    if (dirty) update(id) { it.copy(text = rt.buffer.snapshot()) }
                     if (rt.closed || (shell.isClosed && shell.exitStatus >= 0)) {
                         update(id) { it.copy(state = ConnectionState.CLOSED, failure = Failure.CLOSED) }
                         break
                     }
-                } catch (e: CancellationException) { throw e }
-                catch (e: Exception) {
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
                     if (keys.changed) {
                         update(id) { it.copy(state = ConnectionState.ERROR, failure = Failure.HOST_CHANGED) }
                         break
@@ -168,9 +175,10 @@ class SshManager(context: Context, private val vault: VaultRepository, private v
                     update(id) { it.copy(state = ConnectionState.ERROR, failure = failure) }; break
                 }
                 attempt++
-                rt.buffer.append("\r\n[ Connection interrupted; reconnecting ]\r\n")
+                rt.terminal.buffer.newShell()
+                rt.terminal.append("\r\n[ Connection interrupted ]\r\n")
                 update(id) { it.copy(state = ConnectionState.RECONNECTING, failure = failure,
-                    text = rt.buffer.snapshot(), attempt = attempt) }
+                    attempt = attempt) }
                 delay(backoff(attempt) + Random.nextLong(0, 500))
             }
         } catch (_: CancellationException) {
@@ -198,22 +206,36 @@ class SshManager(context: Context, private val vault: VaultRepository, private v
     fun closeAll() = _sessions.value.map { it.id }.forEach(::close)
 
     fun clear(id: String) {
-        runtime[id]?.buffer?.clear()
-        update(id) { it.copy(text = "") }
+        terminal(id)?.apply { buffer.clear(); invalidate() }
     }
 
-    suspend fun send(id: String, text: String) = withContext(Dispatchers.IO) {
+    suspend fun send(id: String, text: String) {
         val rt = runtime[id] ?: error("No active session")
         val stream = rt.output ?: error("Session disconnected")
+        // Acquire in UI event order, before dispatch. A reconnect must never
+        // receive a key queued against an earlier shell.
         rt.writeLock.withLock {
-            check(rt.session?.isConnected == true)
-            stream.write(text.toByteArray(Charsets.UTF_8)); stream.flush()
+            withContext(Dispatchers.IO) {
+                check(!rt.closed && rt.output === stream && rt.shell?.isConnected == true)
+                stream.write(text.toByteArray(Charsets.UTF_8))
+                stream.flush()
+            }
         }
     }
 
     fun resize(id: String, columns: Int, rows: Int) {
-        scope.launch(Dispatchers.IO) {
-            runCatching { runtime[id]?.shell?.setPtySize(columns.coerceIn(20, 300), rows.coerceIn(8, 120), 0, 0) }
+        val rt = runtime[id] ?: return
+        val width = columns.coerceIn(2, 512)
+        val height = rows.coerceIn(1, 256)
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            rt.resizeLock.withLock {
+                withContext(Dispatchers.IO) {
+                    if (rt.closed && runtime[id] !== rt) return@withContext
+                    rt.terminal.buffer.resize(width, height)
+                    rt.terminal.invalidate()
+                    runCatching { rt.shell?.takeIf { it.isConnected }?.setPtySize(width, height, 0, 0) }
+                }
+            }
         }
     }
 
@@ -362,7 +384,7 @@ class SshManager(context: Context, private val vault: VaultRepository, private v
 
     private suspend fun record(host: Host, kind: String) {
         runCatching {
-            vault.mutate { it.copy(events = (it.events + Event(System.currentTimeMillis(), host.name, kind)).takeLast(250),
+            vault.mutate { it.copy(events = (it.events + Event(System.currentTimeMillis(), host.label(it.preferences.hideIp), kind)).takeLast(250),
                 hosts = if (kind == "CONNECTED") it.hosts.map { h -> if (h.id == host.id) h.copy(lastUsed = System.currentTimeMillis()) else h } else it.hosts) }
         }
     }

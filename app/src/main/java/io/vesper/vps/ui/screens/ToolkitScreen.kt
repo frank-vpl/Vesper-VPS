@@ -9,6 +9,7 @@ import androidx.compose.ui.text.AnnotatedString
 import io.vesper.vps.ssh.KeyGenerator
 import kotlinx.coroutines.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -34,30 +35,48 @@ import java.util.Date
     var group by remember { mutableStateOf(false) }
     var confirmation by remember { mutableStateOf<(() -> Unit)?>(null) }
     var isForget by remember { mutableStateOf(false) }
+    var query by remember(tab) { mutableStateOf("") }
     val sections = listOf(R.string.credentials, R.string.snippets, R.string.groups, R.string.known_hosts, R.string.activity)
+    val counts = remember(vault.hosts) { vault.hosts.groupingBy { it.group }.eachCount() }
+    val groups = remember(counts, vault.groups) { (vault.groups + counts.keys).filter(String::isNotBlank).distinct().sorted() }
+    val term = query.trim()
+    val credentials = remember(vault.credentials, term) {
+        if (term.isEmpty()) vault.credentials else vault.credentials.filter { it.name.contains(term, true) }
+    }
+    val snippets = remember(vault.snippets, term) {
+        if (term.isEmpty()) vault.snippets else vault.snippets.filter { it.name.contains(term, true) || it.command.contains(term, true) }
+    }
+    val list = rememberLazyListState()
+    LaunchedEffect(tab, query) { list.scrollToItem(0) }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(Modifier.padding(16.dp)) { LargeHeading(tr(R.string.toolkit), tr(R.string.local_only)) }
         ScrollableTabRow(tab, edgePadding = 12.dp, containerColor = MaterialTheme.colorScheme.background, divider = {}) {
             sections.forEachIndexed { index, label -> Tab(tab == index, onClick = { tab = index }, text = { Text(tr(label), maxLines = 1) }) }
         }
-        LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(9.dp), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 24.dp)) {
+        if ((tab == 0 && vault.credentials.isNotEmpty()) || (tab == 1 && vault.snippets.isNotEmpty())) {
+            OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp), singleLine = true,
+                leadingIcon = { Icon(Icons.Outlined.Search, null) }, placeholder = { Text(tr(sections[tab])) },
+                trailingIcon = { if (query.isNotEmpty()) IconButton({ query = "" }) { Icon(Icons.Outlined.Close, tr(R.string.clear)) } })
+        }
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, verticalArrangement = Arrangement.spacedBy(9.dp), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 24.dp)) {
             when (tab) {
                 0 -> {
                     item { InfoCard(Icons.Outlined.Shield, tr(R.string.security), tr(R.string.credential_detail)) }
                     item { Button(onClick = { credential = Credential() }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Outlined.Add, null); Spacer(Modifier.width(6.dp)); Text(tr(R.string.new_credential)) } }
-                    items(vault.credentials, key = { it.id }) { c ->
+                    items(credentials, key = { it.id }) { c ->
                         Card(onClick = { credential = c }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
                             ListLine(Icons.Outlined.Key, c.name, tr(if (c.type == Auth.PRIVATE_KEY) R.string.private_key else R.string.password)) {
                                 IconButton(onClick = { confirmation = { model.deleteCredential(c.id) }; isForget = false }) { Icon(Icons.Outlined.DeleteOutline, tr(R.string.delete)) }
                             }
                         }
                     }
-                    if (vault.credentials.isEmpty()) item { EmptyState(Icons.Outlined.Key, tr(R.string.no_items)) }
+                    if (credentials.isEmpty()) item { EmptyState(Icons.Outlined.Key, tr(if (query.isBlank()) R.string.no_items else R.string.no_results)) }
                 }
                 1 -> {
                     item { Text(tr(R.string.snippet_detail), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     item { Button(onClick = { snippet = Snippet() }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Outlined.Add, null); Spacer(Modifier.width(6.dp)); Text(tr(R.string.new_snippet)) } }
-                    items(vault.snippets, key = { it.id }) { s ->
+                    if (snippets.isEmpty()) item { EmptyState(Icons.Outlined.Code, tr(if (query.isBlank()) R.string.no_items else R.string.no_results)) }
+                    items(snippets, key = { it.id }) { s ->
                         Card(onClick = { snippet = s }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
                             ListLine(Icons.Outlined.Code, s.name, s.command) {
                                 IconButton(onClick = { confirmation = { model.deleteSnippet(s.id) }; isForget = false }) { Icon(Icons.Outlined.DeleteOutline, tr(R.string.delete)) }
@@ -67,10 +86,9 @@ import java.util.Date
                 }
                 2 -> {
                     item { Button(onClick = { group = true }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Outlined.Add, null); Spacer(Modifier.width(6.dp)); Text(tr(R.string.new_group)) } }
-                    val groups = (vault.groups + vault.hosts.map { it.group }).filter(String::isNotBlank).distinct().sorted()
                     items(groups, key = { it }) { name ->
                         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-                            ListLine(Icons.Outlined.Folder, name, vault.hosts.count { it.group == name }.toString() + " • " + tr(R.string.all_hosts)) {
+                            ListLine(Icons.Outlined.Folder, name, (counts[name] ?: 0).toString() + " • " + tr(R.string.all_hosts)) {
                                 IconButton(onClick = { confirmation = { model.removeGroup(name) }; isForget = false }) { Icon(Icons.Outlined.DeleteOutline, tr(R.string.delete)) }
                             }
                         }
@@ -91,9 +109,10 @@ import java.util.Date
                     if (vault.events.isNotEmpty()) item {
                         SectionHeading(tr(R.string.activity)) { TextButton(onClick = { confirmation = { model.clearHistory() }; isForget = false }) { Text(tr(R.string.clear)) } }
                     }
+                    val dates = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
                     items(vault.events.asReversed()) { event ->
                         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-                            ListLine(Icons.Outlined.History, event.host, DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(event.time))) {
+                            ListLine(Icons.Outlined.History, event.host, dates.format(Date(event.time))) {
                                 Text(tr(if (event.kind == "CONNECTED") R.string.connected_event else R.string.disconnected_event), style = MaterialTheme.typography.labelSmall)
                             }
                         }

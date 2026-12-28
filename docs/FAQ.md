@@ -10,7 +10,7 @@ No. There is no account, advertisement, analytics or cloud dependency. Hosts and
 The connection is blocked. Verify the new fingerprint independently, then update the trusted key in Toolkit if the change is legitimate.
 
 ## Is the terminal a full xterm emulator?
-Not yet. It is a line-oriented VT-style viewport; advanced curses/TUI programs, alternate screens and mouse reporting are not guaranteed.
+The [terminal](Terminal.md) implements a VT subset with direct input, colors and alternate screens. Advanced curses applications, terminal queries and mouse reporting may require more work.
 
 ## How do backups work?
 Export creates a passphrase-protected authenticated ZIP. Restore replaces stored hosts, credentials, groups and snippets, closes sessions and clears trusted keys so they must be verified again.

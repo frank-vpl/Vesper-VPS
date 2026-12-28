@@ -1,64 +1,129 @@
 package io.vesper.vps.ui.components
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.vesper.vps.R
 import io.vesper.vps.domain.TerminalKeys
 import io.vesper.vps.domain.TerminalPalette
 
-/** Termius-style extra keyboard: sticky modifiers plus every navigation, function, control and symbol key. */
-@Composable fun TerminalKeyboard(theme: TerminalPalette, enabled: Boolean, ctrl: Boolean, alt: Boolean, shift: Boolean,
-    onModifiers: (Boolean, Boolean, Boolean) -> Unit, onKey: (String) -> Unit) {
-    val bg = Color(theme.surface)
-    val fg = Color(theme.foreground)
-    val accent = Color(theme.accent)
-    fun send(label: String) {
-        onKey(TerminalKeys.sequence(label, ctrl, alt, shift))
-        onModifiers(false, false, false)
+private val shortcuts = listOf("Ctrl", "Esc", "Tab", "←", "↑", "↓", "→", "Shift+Tab", "Alt", "Shift", "^C", "^D", "Enter")
+private val mainKeys = listOf(
+    listOf("Alt", "Tab", "Ins", "Del", "Home", "PgUp", "PgDn", "End"),
+    listOf("|", "\\", "?", "-", "/", ":", ";", "!"),
+    listOf("~", "@", "$", "*", "^", "%", "=", "`"),
+    listOf("<", ">", "(", ")", "{", "}", "[", "]"),
+    (1..8).map { "F$it" },
+    listOf("F9", "F10", "F11", "F12", "^_", "^W", "^R", "^XX"),
+    listOf("^C", "^L", "^S", "^Z", "^X", "^G", "^N", "^P")
+)
+private val moreKeys = listOf(
+    listOf("Ctrl", "Alt", "Shift", "Esc", "←", "↑", "↓", "→"),
+    listOf("1", "2", "3", "4", "5", "6", "7", "8"),
+    listOf("9", "0", "#", "_", "&", "+", "'", "\""),
+    listOf(",", ".", "Space", "Backspace", "Enter", "Shift+Tab")
+) + TerminalKeys.controlLetters.map { it.label }.chunked(8)
+
+@Composable internal fun TerminalKeyboard(
+    theme: TerminalPalette, expanded: Boolean, enabled: Boolean, pressed: Set<String>,
+    modifier: Modifier, key: (String) -> Unit, toggle: () -> Unit, snippets: () -> Unit,
+    history: () -> Unit, themes: () -> Unit, paste: () -> Unit, tools: () -> Unit
+) {
+    var more by remember(expanded) { mutableStateOf(false) }
+    val surface = Color(theme.surface)
+    val color = Color(theme.accent)
+    val ink = lerp(Color(theme.muted), if (theme.isLight) Color.Black else Color.White, .32f)
+    val cap = lerp(surface, if (theme.isLight) Color.Black else Color.White, .055f)
+    val shape = RoundedCornerShape(8.dp)
+
+    @Composable fun KeyCap(label: String, mod: Modifier, compact: Boolean) {
+        val active = label in pressed
+        val title = when (label) {
+            "Enter" -> "↵"
+            "Backspace" -> "⌫"
+            "Space" -> "␣"
+            "Shift+Tab" -> if (compact) "shift+tab" else "⇤"
+            else -> if (label.startsWith("^") || label.first() == 'F') label else label.lowercase()
+        }
+        val textColor = when {
+            !enabled -> ink.copy(alpha = .4f)
+            active -> Color(theme.background)
+            compact -> color
+            else -> ink
+        }
+        Box(mod.clip(shape).background(if (active) color else if (compact) Color.Transparent else cap)
+            .semantics { selected = active }
+            .clickable(enabled = enabled, role = Role.Button, onClickLabel = label) { key(label) },
+            contentAlignment = Alignment.Center) {
+            Text(title, color = textColor, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                fontSize = when {
+                    title in listOf("←", "→", "↑", "↓", "↵", "⌫") -> 21.sp
+                    compact -> 14.sp
+                    title.length > 3 -> 11.sp
+                    else -> 14.sp
+                }, maxLines = 1, softWrap = false)
+        }
     }
-    @Composable fun Key(label: String, modifier: Modifier = Modifier, wide: Boolean = false) {
-        val active = (label == "Ctrl" && ctrl) || (label == "Alt" && alt) || (label == "Shift" && shift)
-        Button(onClick = {
-            when (label) {
-                "Ctrl" -> onModifiers(!ctrl, alt, shift)
-                "Alt" -> onModifiers(ctrl, !alt, shift)
-                "Shift" -> onModifiers(ctrl, alt, !shift)
-                else -> send(label)
+    @Composable fun Tool(icon: ImageVector, label: Int, active: Boolean = false, action: () -> Unit) {
+        IconButton(onClick = action, modifier = Modifier.size(44.dp).clip(RoundedCornerShape(13.dp))
+            .background(if (active) color.copy(alpha = .19f) else Color.Transparent)) {
+            Icon(icon, tr(label), tint = if (!expanded || active) color else ink, modifier = Modifier.size(21.dp))
+        }
+    }
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)).background(surface)) {
+        if (!expanded) {
+            Row(Modifier.fillMaxWidth().height(50.dp).padding(horizontal = 4.dp).horizontalScroll(rememberScrollState()),
+                verticalAlignment = Alignment.CenterVertically) {
+                Tool(Icons.Outlined.GridView, R.string.extra_keyboard, action = toggle)
+                Tool(Icons.Outlined.MoreHoriz, R.string.menu, action = tools)
+                Tool(Icons.Outlined.Code, R.string.snippets, action = snippets)
+                Tool(Icons.Outlined.ContentPaste, R.string.paste, action = paste)
+                shortcuts.forEach { KeyCap(it, Modifier.height(42.dp).widthIn(min = 42.dp).padding(horizontal = 4.dp), true) }
+                Tool(Icons.Outlined.Palette, R.string.terminal_theme, action = themes)
+                Tool(Icons.Outlined.History, R.string.recent, action = history)
             }
-        }, enabled = enabled, modifier = modifier.height(42.dp).widthIn(min = if (wide) 58.dp else 44.dp),
-            shape = RoundedCornerShape(10.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 2.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = if (active) accent else bg,
-                contentColor = if (active) Color(theme.background) else fg,
-                disabledContainerColor = bg.copy(alpha = .45f), disabledContentColor = fg.copy(alpha = .45f))) {
-            Text(label, fontFamily = FontFamily.Monospace, fontSize = if (label.length > 4) 11.sp else 13.sp,
-                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
-        }
-    }
-    @Composable fun RowOf(labels: List<String>) {
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            labels.forEach { Key(it, wide = it.length > 3) }
-        }
-    }
-    Surface(color = Color(theme.background), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(7.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            RowOf(listOf("Esc", "Tab", "Ctrl", "Alt", "Shift", "↑", "↓", "←", "→", "Enter"))
-            RowOf(listOf("Home", "End", "PgUp", "PgDn", "Ins", "Del", "Backspace", "Space"))
-            RowOf((1..12).map { "F$it" })
-            RowOf(TerminalKeys.controlLetters.take(13).map { it.label })
-            RowOf(TerminalKeys.controlLetters.drop(13).map { it.label })
-            RowOf(TerminalKeys.symbols.take(16).map { it.label })
-            RowOf(TerminalKeys.symbols.drop(16).map { it.label })
-            RowOf(('1'..'9').map { it.toString() } + listOf("0"))
+        } else {
+            Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState())
+                .padding(start = 10.dp, end = 10.dp, top = 7.dp, bottom = 9.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                (if (more) moreKeys else mainKeys).forEach { row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        row.forEachIndexed { index, label ->
+                            if (index == 4) Spacer(Modifier.width(2.dp))
+                            KeyCap(label, Modifier.weight(1f).height(36.dp), false)
+                        }
+                    }
+                }
+            }
+            HorizontalDivider(color = ink.copy(alpha = .1f))
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Tool(if (more) Icons.Outlined.GridView else Icons.Outlined.Functions, R.string.more_keys, true) { more = !more }
+                Tool(Icons.Outlined.Code, R.string.snippets, action = snippets)
+                Tool(Icons.Outlined.History, R.string.recent, action = history)
+                Tool(Icons.Outlined.Palette, R.string.terminal_theme, action = themes)
+                Tool(Icons.Outlined.MoreHoriz, R.string.menu, action = tools)
+                Tool(Icons.Outlined.KeyboardHide, R.string.close, action = toggle)
+            }
         }
     }
 }

@@ -32,15 +32,23 @@ User initiates connection; a strict HostKeyRepository compares the endpoint's sa
 ## UI intent
 
 - Fleet: operational overview, search/filter, host identity/status and connect actions; two-pane details on wide content.
-- Sessions: session selector, status, terminal viewport and key rows; same connection opens SFTP, metrics, and local forwarding channels.
+- Sessions use a native Android terminal view within Compose. The bottom dock opens a switcher and session tools. SFTP, metrics and forwarding use the same SSH session.
 - Toolkit: credentials, snippets, groups, trusted host fingerprints and connection-event history.
 - Settings: local data protection, portable recovery, locale, accessibility-oriented terminal size, appearance, battery settings.
-- Distinct from the reference interface: petroleum/mint palette, three live fleet summary tiles, dedicated operational toolkit, original OS monograms, and Material3 navigation layout.
+
+## Terminal rendering and input
+
+Each runtime owns a TerminalFeed. The session list carries connection metadata. Only the displayed terminal observes its frame counter while the lifecycle is started. The reader runs blocking UTF-8 reads on IO. Each packet updates the bounded screen and invalidates the feed. A conflated collector schedules a redraw at most once per 16 ms interval, or 100 ms in low-power mode. These intervals are scheduling targets.
+
+TerminalBuffer keeps a page and a ring of earlier lines, with a combined cap of 1,500 rows or 600 in low-power mode. Frame requests share immutable rows, copying a row only when it is next edited. The canvas batches adjacent ASCII glyphs with matching styles. Scrollback export runs on demand. The renderer measures the actual monospace advance and line height for PTY sizing. It debounces insets changes during keyboard animations.
+
+A per-runtime mutex serializes outgoing keys before they move to the IO dispatcher. Each send checks its original stream identity again before writing. A different shell cannot inherit queued writes from a past connection.
+
 
 ## Next release milestones (not shipped)
 
 1. Complete supported-device build/instrumentation, Android 17 and Xiaomi tests, accessibility audit, native-language/RTL review, Android Keystore and SSH adversarial tests.
-2. Integrate and audit a true VT/xterm-compatible terminal engine, raw key/IME input, ANSI colors, terminfo, text selection and accessibility, reconnect/tmux workflow.
+2. Extend terminal compatibility testing for advanced queries, mouse support, complex scripts, accessibility, input methods and reconnect workflows.
 3. SFTP resumable queued transfers, safe atomic writes, checksum verification, conflict dialog, file editor, recursive operations and progress controls.
 4. ED25519 interoperability across API levels, hardware-backed SSH identities, biometric vault unlock, jump hosts, agent and multi-factor authentication.
 5. Provider APIs, live server metrics and opt-in alerts, container/service dashboards, deployment templates and safe confirmation-based maintenance.

@@ -193,4 +193,18 @@
     <string name="run_snippet">Exécuter</string>
     <string name="hide_ip">Masquer les adresses IP</string>
     <string name="hide_ip_detail">Masquer les IP dans les listes, par exemple *****.89. Les formulaires et la connexion utilisent la vraie adresse.</string>
+    <string name="keyboard">Clavier système</string>
+    <string name="more_keys">Changer de jeu de touches</string>
+    <string name="new_session">Nouvelle session</string>
+    <string name="close_session">Déconnecter cette session et fermer ses tunnels ?</string>
+    <string name="clear_output">Effacer le terminal et son historique local ?</string>
+    <string name="find_output">Rechercher et copier la sortie</string>
+    <string name="review_input">Insérer saisit le texte dans le shell. Envoyer appuie aussi sur Entrée. Les saisies masquées sont exclues des commandes récentes.</string>
+    <string name="editor_history">Les commandes saisies dans l’éditeur apparaissent ici pendant cette visite. Utilisez ↑ pour l’historique du shell.</string>
+    <string name="reset_filters">Réinitialiser les filtres</string>
+    <string name="search_files">Rechercher dans ce dossier</string>
+    <string name="fullscreen">Plein écran</string>
+    <string name="exit_fullscreen">Quitter le plein écran</string>
+    <string name="input_too_long">Plus de 32 768 caractères. Collez une section plus courte.</string>
+    <string name="output_too_long">Affinez la recherche pour copier moins de 200 000 caractères.</string>
 </resources>

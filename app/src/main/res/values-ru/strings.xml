@@ -193,4 +193,18 @@
     <string name="run_snippet">Выполнить</string>
     <string name="hide_ip">Скрывать IP-адреса</string>
     <string name="hide_ip_detail">Маскировать IP в списках, например *****.89. Формы редактирования и подключение используют настоящий адрес.</string>
+    <string name="keyboard">Системная клавиатура</string>
+    <string name="more_keys">Сменить набор клавиш</string>
+    <string name="new_session">Новый сеанс</string>
+    <string name="close_session">Отключить сеанс и закрыть его туннели?</string>
+    <string name="clear_output">Очистить экран терминала и локальную историю вывода?</string>
+    <string name="find_output">Поиск и копирование вывода</string>
+    <string name="review_input">Вставка вводит текст в оболочку. Отправка также нажимает Enter. Скрытый ввод не попадает в недавние команды.</string>
+    <string name="editor_history">Здесь видны команды из редактора, пока открыт терминал. Нажмите ↑ для просмотра истории оболочки.</string>
+    <string name="reset_filters">Сбросить фильтры</string>
+    <string name="search_files">Поиск в этой папке</string>
+    <string name="fullscreen">На весь экран</string>
+    <string name="exit_fullscreen">Выйти из полноэкранного режима</string>
+    <string name="input_too_long">Больше 32 768 символов. Вставьте более короткий фрагмент.</string>
+    <string name="output_too_long">Уточните поиск, чтобы скопировать менее 200 000 символов.</string>
 </resources>

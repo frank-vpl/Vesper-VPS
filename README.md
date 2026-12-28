@@ -24,7 +24,8 @@
 
 ---
 
-- **New in 0.2.0:** Hide-IP is on by default in lists (`*****.89`) with an eye toggle; edit forms and connections keep the real address.
+- **New in 0.3.0** — a full-screen terminal with direct input, session switcher, two extended keyboard layouts, output search, paste review and pinch zoom, backed by a bounded VT screen with ANSI colors, alternate-screen handling, application cursor keys and resize support. Fleet, searchable Toolkit, SFTP breadcrumbs and folder search, live appearance preview and all eight locales were refreshed. See the [terminal guide](docs/Terminal.md).
+- **Hide-IP by default** — host/session lists mask addresses (for example `*****.89`) with an eye toggle; edit forms and connections keep the real address.
 
 ## Highlights
 
@@ -80,7 +81,7 @@ Vesper VPS is a native Kotlin and Jetpack Compose app for managing your own VPS 
 
 ### Experience
 
-- Original mint/petrol Material 3 identity with light, dark and system appearance
+- Navy and mint Material 3 identity with light, dark and system appearance
 - Bottom navigation on phones; navigation rail and two-pane fleet on expanded tablets
 - 8 interface languages including Persian and Arabic RTL; terminal endpoints and output stay LTR
 - Foreground-service notification for active sessions, optional keepalive and a low-power mode
@@ -103,7 +104,7 @@ Get the latest signed APK from [GitHub Releases](https://github.com/frank-vpl/Ve
 
 ## Release status
 
-Version 0.2.0 is the current public development release. The terminal is a line-oriented VT-style viewport, not a full xterm emulator, so advanced curses/TUI programs are not guaranteed. Test with non-critical servers first and report issues with your Android version and device model.
+Version 0.3.0 is the current public development release. Its terminal engine passed standalone JVM checks and CI build/test/lint; full xterm compatibility is not guaranteed, so advanced curses/TUI programs may still need work. Test with non-critical servers first and report issues with your Android version and device model.
 
 ## Build from source
 
