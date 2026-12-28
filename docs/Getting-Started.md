@@ -8,4 +8,4 @@
 
 Vesper VPS does not discover or scan servers, and it has no account or cloud sync.
 
-New hosts default to username `root`. You may enter an optional saved password while creating or editing a host; it is kept in the encrypted vault and used directly on connect. Long-press a file or folder in SFTP to copy, move or delete it.
+New hosts default to username `root`. You may enter an optional saved password while creating or editing a host; it is kept in the encrypted vault and used directly on connect. Long-press a file or folder in SFTP to copy, move, rename or delete it. Rename keeps the item in the same folder and never overwrites an existing name.

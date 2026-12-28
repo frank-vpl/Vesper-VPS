@@ -23,6 +23,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.vesper.vps.R
 import io.vesper.vps.domain.RemoteFile
+import io.vesper.vps.domain.RemoteRename
 import io.vesper.vps.domain.TransferFormat
 import io.vesper.vps.domain.TransferProgress
 import io.vesper.vps.ssh.SshManager
@@ -56,6 +57,7 @@ import java.util.concurrent.atomic.AtomicBoolean
     var actions by remember { mutableStateOf<RemoteFile?>(null) }
     var destinationFor by remember { mutableStateOf<Pair<RemoteFile, Boolean>?>(null) } // entry to copy?
     var deleteFor by remember { mutableStateOf<RemoteFile?>(null) }
+    var renameFor by remember { mutableStateOf<RemoteFile?>(null) }
     var progress by remember { mutableStateOf<TransferProgress?>(null) }
     var transferJob by remember { mutableStateOf<Job?>(null) }
     val cancelFlag = remember { AtomicBoolean(false) }
@@ -237,6 +239,9 @@ import java.util.concurrent.atomic.AtomicBoolean
                 TextButton(onClick = { actions = null; destinationFor = entry to false }, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Outlined.DriveFileMove, null); Spacer(Modifier.width(10.dp)); Text(tr(R.string.move), Modifier.weight(1f))
                 }
+                TextButton(onClick = { actions = null; renameFor = entry }, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Outlined.DriveFileRenameOutline, null); Spacer(Modifier.width(10.dp)); Text(tr(R.string.rename), Modifier.weight(1f))
+                }
                 TextButton(onClick = { actions = null; deleteFor = entry }, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Outlined.Delete, null, tint = MaterialTheme.colorScheme.error); Spacer(Modifier.width(10.dp))
                     Text(tr(R.string.delete), Modifier.weight(1f), color = MaterialTheme.colorScheme.error)
@@ -258,6 +263,34 @@ import java.util.concurrent.atomic.AtomicBoolean
             }, enabled = target.isNotBlank() && target.trim() != entry.path) { Text(tr(if (copy) R.string.copy else R.string.move)) } },
             dismissButton = { TextButton(onClick = { destinationFor = null }) { Text(tr(R.string.cancel)) } })
     }
+    renameFor?.let { entry ->
+        var name by remember(entry) { mutableStateOf(entry.name) }
+        val normalized = RemoteRename.normalized(name)
+        val valid = RemoteRename.isValid(name)
+        val unchanged = normalized == entry.name
+        AlertDialog(onDismissRequest = { renameFor = null },
+            title = { Text(tr(R.string.rename)) },
+            text = { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(entry.name, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedTextField(name, { name = it }, label = { Text(tr(R.string.new_name)) },
+                    singleLine = true, isError = name.isNotEmpty() && !valid,
+                    supportingText = if (name.isNotEmpty() && !valid) ({ Text(tr(R.string.invalid_name)) }) else null,
+                    modifier = Modifier.fillMaxWidth())
+            } },
+            confirmButton = { Button(onClick = {
+                renameFor = null; loading = true; scope.launch {
+                    try {
+                        model.ssh.renameRemote(id, entry.path, normalized)
+                        model.report(R.string.success)
+                    } catch (e: Exception) {
+                        model.report(if (e is SshManager.DestinationExists) R.string.name_exists
+                            else R.string.operation_failed)
+                    } finally { loading = false }; load(path)
+                }
+            }, enabled = valid && !unchanged && !busy) { Text(tr(R.string.rename)) } },
+            dismissButton = { TextButton(onClick = { renameFor = null }) { Text(tr(R.string.cancel)) } })
+    }
     deleteFor?.let { entry ->
         ConfirmDialog(tr(R.string.delete), tr(R.string.delete_remote_warning) + "\n" + entry.name,
             { deleteFor = null },
@@ -277,4 +310,4 @@ import java.util.concurrent.atomic.AtomicBoolean
             dismissButton = { TextButton(onClick = { folder = false }) { Text(tr(R.string.cancel)) } })
     }
 }
-private fun validFilename(name: String) = name.isNotBlank() && name !in setOf(".", "..") && name.none { it == '/' || it == '\\' || it.isISOControl() }
+private fun validFilename(name: String) = RemoteRename.isValid(name)

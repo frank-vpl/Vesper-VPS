@@ -183,6 +183,10 @@
     <string name="saved_credential">اعتبار ذخیره‌شده</string>
     <string name="copy">کپی</string>
     <string name="move">انتقال</string>
+    <string name="rename">تغییر نام</string>
+    <string name="new_name">نام جدید</string>
+    <string name="invalid_name">نامی بدون / یا \ وارد کنید.</string>
+    <string name="name_exists">فایل یا پوشه‌ای با این نام از قبل وجود دارد.</string>
     <string name="destination_path">مسیر مقصد</string>
     <string name="copy_file">کپی فایل</string>
     <string name="move_file">انتقال فایل</string>

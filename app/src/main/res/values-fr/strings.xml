@@ -183,6 +183,10 @@
     <string name="saved_credential">Identifiant enregistré</string>
     <string name="copy">Copier</string>
     <string name="move">Déplacer</string>
+    <string name="rename">Renommer</string>
+    <string name="new_name">Nouveau nom</string>
+    <string name="invalid_name">Saisissez un nom sans / ni \.</string>
+    <string name="name_exists">Un fichier ou un dossier portant ce nom existe déjà.</string>
     <string name="destination_path">Chemin de destination</string>
     <string name="copy_file">Copier le fichier</string>
     <string name="move_file">Déplacer le fichier</string>

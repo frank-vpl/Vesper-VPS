@@ -172,3 +172,24 @@ class FullScreenTerminalTest {
         assertEquals("Northstar", quick.copy(name = "Northstar").label(true))
     }
 }
+
+class RemoteRenameTest {
+    @Test fun renameKeepsParentDirectory() {
+        assertEquals("/home/user/new.txt", RemoteRename.targetPath("/home/user/old.txt", " new.txt "))
+        assertEquals("/renamed", RemoteRename.targetPath("/folder", "renamed"))
+        assertEquals("/home/user/.hidden-new", RemoteRename.targetPath("/home/user/.hidden", ".hidden-new"))
+    }
+    @Test fun renameRejectsBlankSeparatorsAndDotNames() {
+        assertFalse(RemoteRename.isValid(""))
+        assertFalse(RemoteRename.isValid("   "))
+        assertFalse(RemoteRename.isValid("."))
+        assertFalse(RemoteRename.isValid(".."))
+        assertFalse(RemoteRename.isValid("a/b"))
+        assertFalse(RemoteRename.isValid("a\\b"))
+        assertFalse(RemoteRename.isValid("a\u0000b"))
+        assertTrue(RemoteRename.isValid("report 2026.txt"))
+        assertThrows(IllegalArgumentException::class.java) {
+            RemoteRename.targetPath("/home/user/old.txt", "../escape")
+        }
+    }
+}

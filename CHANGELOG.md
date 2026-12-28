@@ -2,6 +2,10 @@
 
 All notable changes to Vesper VPS are documented here.
 
+## [0.6.0] - 2026-12-28
+
+- Rename remote files and folders from the SFTP long-press menu. The dialog is prefilled with the current name, rejects blank names and path separators, and never overwrites an existing file or folder.
+
 ## [0.5.0] - 2026-12-28
 
 - Select terminal text in place with a long press, adjustable handles, edge scrolling and a floating toolbar. Soft-wrapped lines copy as one command.

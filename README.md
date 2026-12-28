@@ -39,7 +39,7 @@
 - **No account, no ads, no analytics, no cloud** — your servers and secrets stay on your device
 - **8 languages** — English, Persian and Arabic with RTL, Simplified Chinese, Russian, Turkish, German and French
 
-- **Themes, keyboard, saved passwords and SFTP** — 43 terminal themes with live previews, a complete extra keyboard (F1–F12, sticky Ctrl/Alt/Shift, symbols), editable snippets with Insert/Run, saved host passwords in the encrypted vault with `root` as the default username, and SFTP upload/download progress with percent, sizes, speed, ETA and cancel; long-press a remote file or folder to copy, move or delete it
+- **Themes, keyboard, saved passwords and SFTP** — 43 terminal themes with live previews, a complete extra keyboard (F1–F12, sticky Ctrl/Alt/Shift, symbols), editable snippets with Insert/Run, saved host passwords in the encrypted vault with `root` as the default username, and SFTP upload/download progress with percent, sizes, speed, ETA and cancel; long-press a remote file or folder to copy, move, rename or delete it
 
 ## Screenshots
 

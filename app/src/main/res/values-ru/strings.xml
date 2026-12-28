@@ -183,6 +183,10 @@
     <string name="saved_credential">Сохранённые учётные данные</string>
     <string name="copy">Копировать</string>
     <string name="move">Переместить</string>
+    <string name="rename">Переименовать</string>
+    <string name="new_name">Новое имя</string>
+    <string name="invalid_name">Введите имя без / и \.</string>
+    <string name="name_exists">Файл или папка с таким именем уже существует.</string>
     <string name="destination_path">Путь назначения</string>
     <string name="copy_file">Копировать файл</string>
     <string name="move_file">Переместить файл</string>

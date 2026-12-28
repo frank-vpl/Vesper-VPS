@@ -19,9 +19,9 @@ Export creates a passphrase-protected authenticated ZIP. Restore replaces stored
 
 Only inside the Android Keystore-encrypted vault on your device. It is never stored in plaintext or sent anywhere except to the SSH server you connect to.
 
-## How do I copy, move or delete a remote file?
+## How do I copy, move, rename or delete a remote file?
 
-Long-press the file or folder in SFTP and choose Copy, Move, Delete or Cancel. Uploads and downloads show progress and can be cancelled.
+Long-press the file or folder in SFTP and choose Copy, Move, Rename, Delete or Cancel. Rename is prefilled with the current name, rejects blank names and path separators, and never overwrites an existing file or folder. Uploads and downloads show progress and can be cancelled.
 
 ### Why do lists show `*****.89`?
 

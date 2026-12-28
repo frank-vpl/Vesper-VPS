@@ -90,6 +90,10 @@
     <string name="saved_credential">Saved credential</string>
     <string name="copy">Copy</string>
     <string name="move">Move</string>
+    <string name="rename">Rename</string>
+    <string name="new_name">New name</string>
+    <string name="invalid_name">Enter a name without / or \.</string>
+    <string name="name_exists">A file or folder with that name already exists.</string>
     <string name="destination_path">Destination path</string>
     <string name="copy_file">Copy file</string>
     <string name="move_file">Move file</string>

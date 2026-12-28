@@ -183,6 +183,10 @@
     <string name="saved_credential">已保存凭据</string>
     <string name="copy">复制</string>
     <string name="move">移动</string>
+    <string name="rename">重命名</string>
+    <string name="new_name">新名称</string>
+    <string name="invalid_name">请输入不含 / 或 \ 的名称。</string>
+    <string name="name_exists">已存在同名的文件或文件夹。</string>
     <string name="destination_path">目标路径</string>
     <string name="copy_file">复制文件</string>
     <string name="move_file">移动文件</string>

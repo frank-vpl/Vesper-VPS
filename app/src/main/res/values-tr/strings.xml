@@ -183,6 +183,10 @@
     <string name="saved_credential">Kayıtlı kimlik bilgisi</string>
     <string name="copy">Kopyala</string>
     <string name="move">Taşı</string>
+    <string name="rename">Yeniden adlandır</string>
+    <string name="new_name">Yeni ad</string>
+    <string name="invalid_name">/ veya \ içermeyen bir ad girin.</string>
+    <string name="name_exists">Bu ada sahip bir dosya veya klasör zaten var.</string>
     <string name="destination_path">Hedef yolu</string>
     <string name="copy_file">Dosyayı kopyala</string>
     <string name="move_file">Dosyayı taşı</string>

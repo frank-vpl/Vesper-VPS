@@ -183,6 +183,10 @@
     <string name="saved_credential">بيانات اعتماد محفوظة</string>
     <string name="copy">نسخ</string>
     <string name="move">نقل</string>
+    <string name="rename">إعادة تسمية</string>
+    <string name="new_name">الاسم الجديد</string>
+    <string name="invalid_name">أدخل اسمًا بدون / أو \.</string>
+    <string name="name_exists">يوجد ملف أو مجلد بهذا الاسم بالفعل.</string>
     <string name="destination_path">مسار الوجهة</string>
     <string name="copy_file">نسخ الملف</string>
     <string name="move_file">نقل الملف</string>

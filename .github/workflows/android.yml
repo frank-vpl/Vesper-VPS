@@ -10,9 +10,9 @@ on:
         default: false
       version:
         type: string
-        description: Version name (e.g. 0.5.0)
+        description: Version name (e.g. 0.6.0)
         required: false
-        default: '0.5.0'
+        default: '0.6.0'
       prerelease:
         type: boolean
         description: Publish as a pre-release instead of the latest release
@@ -61,7 +61,7 @@ jobs:
       - name: Unit tests, lint and release APK
         shell: bash
         env:
-          VERSION: ${{ inputs.version || '0.5.0' }}
+          VERSION: ${{ inputs.version || '0.6.0' }}
         run: |
           set -euo pipefail
           CODE=$(python3 -c "import os; p=[int(x) for x in os.environ['VERSION'].split('.')]; print(p[0]*10000+p[1]*100+p[2])")

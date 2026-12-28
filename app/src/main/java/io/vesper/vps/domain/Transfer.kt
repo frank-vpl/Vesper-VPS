@@ -41,3 +41,26 @@ object TransferFormat {
         else -> "${seconds / 3600}h ${(seconds % 3600) / 60}m"
     }
 }
+
+/**
+ * Pure validation and target-path rules for renaming one remote file or folder.
+ *
+ * Rename changes only the final path component: separators are rejected, so a
+ * rename can never silently become a move to another directory.
+ */
+object RemoteRename {
+    fun normalized(name: String): String = name.trim()
+
+    fun isValid(name: String): Boolean {
+        val value = normalized(name)
+        return value.isNotBlank() && value !in setOf(".", "..") &&
+            value.none { it == '/' || it == '\\' || it.isISOControl() }
+    }
+
+    fun targetPath(sourcePath: String, newName: String): String {
+        require(isValid(newName)) { "Invalid remote name" }
+        val parent = sourcePath.trimEnd('/').substringBeforeLast('/', "")
+        return if (parent.isBlank()) "/" + normalized(newName)
+        else parent + "/" + normalized(newName)
+    }
+}

@@ -400,6 +400,15 @@ class SshManager(context: Context, private val vault: VaultRepository, private v
         ch.rename(source, target)
     }
 
+    /** Rename one remote file or folder in place; an existing target is never overwritten. */
+    suspend fun renameRemote(id: String, source: String, newName: String) = sftp(id) { ch ->
+        val target = RemoteRename.targetPath(source, newName)
+        if (target != source.trimEnd('/')) {
+            requireAbsent(ch, target)
+            ch.rename(source, target)
+        }
+    }
+
     suspend fun deleteRemote(id: String, path: String, directory: Boolean) = sftp(id) { ch ->
         if (!directory) ch.rm(path) else {
             val children = ch.ls(path).filterIsInstance<ChannelSftp.LsEntry>()
