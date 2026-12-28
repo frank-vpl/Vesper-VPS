@@ -39,6 +39,7 @@ class SshManager(context: Context, private val vault: VaultRepository, private v
     // A terminal frame never invalidates Fleet, notifications or other sessions.
     class TerminalFeed(limit: Int) {
         val buffer = TerminalBuffer(limit)
+        @Volatile var reading = false
         private val revision = MutableStateFlow(0L)
         val changes = revision.asStateFlow()
         fun invalidate() { revision.update { it + 1L } }
@@ -233,6 +234,7 @@ class SshManager(context: Context, private val vault: VaultRepository, private v
         // receive a key queued against an earlier shell.
         rt.writeLock.withLock {
             withContext(Dispatchers.IO) {
+                if (rt.terminal.reading) return@withContext
                 check(!rt.closed && rt.output === stream && rt.shell?.isConnected == true)
                 if (expected != null) {
                     if (!vault.state.value.preferences.autocomplete || !expected.same(rt.terminal.buffer.prompt())) return@withContext
@@ -419,13 +421,15 @@ class SshManager(context: Context, private val vault: VaultRepository, private v
         update(id) { it.copy(forwards = it.forwards.filterNot { f -> f.localPort == local }) }
     }
 
-    suspend fun metrics(id: String): ServerMetrics {
-        val uptime = exec(id, "uptime -p")
-        val memory = exec(id, "free -m | awk '/^Mem:/ {print \$3 \" / \" \$2 \" MiB\"}'")
-        val disk = exec(id, "df -h / | awk 'NR==2 {print \$3 \" / \" \$2 \" (\" \$5 \")\"}'")
-        val os = exec(id, "uname -srm")
-        val load = exec(id, "cat /proc/loadavg | cut -d' ' -f1-3")
-        return ServerMetrics(uptime, memory, disk, os, load)
+    // One fixed script per refresh, issued on an exec channel independent of the interactive PTY.
+    private val metricsCommand by lazy {
+        val script = context.resources.openRawResource(io.vesper.vps.R.raw.server_metrics)
+            .bufferedReader(Charsets.UTF_8).use { it.readText() }.replace("\r\n", "\n")
+        "sh -c '" + script.replace("'", "'\\''") + "'"
+    }
+
+    suspend fun metrics(id: String): ServerMetrics = withContext(Dispatchers.IO) {
+        ServerMetrics.parse(exec(id, metricsCommand))
     }
 
     private suspend fun exec(id: String, command: String): String = withContext(Dispatchers.IO) {

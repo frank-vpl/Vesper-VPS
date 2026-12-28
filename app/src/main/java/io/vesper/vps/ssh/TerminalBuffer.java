@@ -87,11 +87,89 @@ public final class TerminalBuffer {
         }
     }
 
+    /**
+     * A selection pins row references, including scrollback, only while handles are visible.
+     * Live output continues on the writer's copy-on-write screen. Cell boundaries avoid
+     * splitting a surrogate pair, a combining sequence or either half of a wide glyph.
+     */
+    public static final class Selection {
+        private final Screen frozen;
+        private final int width;
+        private int start, end; // inclusive cell indices relative to the oldest retained row
+
+        private Selection(Screen screen) {
+            frozen = new Screen(screen);
+            width = frozen.page[0].chars.length;
+        }
+        public Frame frame(long anchor) { return new Frame(frozen, anchor, false); }
+        private long oldest() { return frozen.top - frozen.count; }
+        private Line row(int cell) { return frozen.at(cell / width - frozen.count); }
+        private int index(long y, int x) {
+            long line = Math.max(oldest(), Math.min(frozen.top + frozen.page.length - 1, y));
+            return (int)(line - oldest()) * width + bound(x, 0, width - 1);
+        }
+        private int leading(int i) {
+            return i % width > 0 && row(i).glyph(i % width).isEmpty() ? i - 1 : i;
+        }
+        private int trailing(int i) {
+            return i % width < width - 1 && row(i).glyph(i % width + 1).isEmpty() ? i + 1 : i;
+        }
+        public long startRow() { return oldest() + start / width; }
+        public long endRow() { return oldest() + end / width; }
+        public int startColumn() { return start % width; }
+        public int endColumn() { return end % width + 1; } // exclusive
+        private boolean space(int i) { return " ".equals(row(i).glyph(i % width)); }
+        public void word(long y, int x) {
+            int cell = index(y, x);
+            int length = row(cell).length();
+            if (length > 0 && cell % width >= length) cell = cell - cell % width + length - 1;
+            start = leading(cell);
+            end = trailing(cell);
+            if (space(start)) return;
+            while (start > 0 && (start % width != 0 || row(start - 1).wrapped) && !space(start - 1)) start--;
+            int size = (frozen.count + frozen.page.length) * width;
+            while (end + 1 < size && (end % width != width - 1 || row(end).wrapped) && !space(end + 1)) end++;
+        }
+        public void move(boolean first, long y, int x) {
+            int target = index(y, x);
+            if (first) start = leading(Math.min(target, end));
+            else end = trailing(Math.max(target, start));
+        }
+        public void all() {
+            int last = frozen.page.length - 1;
+            while (last > frozen.y && frozen.page[last].length() == 0) last--;
+            start = 0;
+            end = (frozen.count + last) * width + Math.max(0, frozen.page[last].length() - 1);
+        }
+        /** Null means the selection is too large for a safe clipboard transaction. */
+        public String text(int limit) {
+            StringBuilder result = new StringBuilder();
+            for (int i = start / width; i <= end / width; i++) {
+                Line line = frozen.at(i - frozen.count);
+                int from = i == start / width ? startColumn() : 0;
+                int to = Math.min(line.length(), i == end / width ? endColumn() : width);
+                for (int x = from; x < to; x++) result.append(line.glyph(x));
+                if (i < end / width && !line.wrapped) result.append('\n');
+                if (result.length() > limit) return null;
+            }
+            return result.toString();
+        }
+    }
+
+    public synchronized Selection selection() { return new Selection(s); }
+
     private static final class Screen {
         final Line[] page, history;
         int x, y, savedX, savedY, count, head, start, end;
         long top;
         Ink ink = NORMAL, savedInk = NORMAL;
+        private Screen(Screen source) {
+            page = source.page.clone();
+            history = source.history.clone();
+            count = source.count; head = source.head; top = source.top; y = source.y;
+            for (Line line : page) line.shared = true;
+            for (Line line : history) if (line != null) line.shared = true;
+        }
         Screen(int cols, int rows, int limit) {
             page = new Line[rows];
             history = new Line[Math.max(0, limit - rows)];

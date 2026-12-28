@@ -13,6 +13,7 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 
 class CoreTest {
+    @Test fun metricsRegressionSuite() { MetricsChecks.verify() }
     @Test fun terminalRegressionSuite() { TerminalChecks.main(emptyArray()) }
     @Test fun commandPreferenceMigration() {
         val disabled = Vault(preferences = Preferences(autocomplete = false))

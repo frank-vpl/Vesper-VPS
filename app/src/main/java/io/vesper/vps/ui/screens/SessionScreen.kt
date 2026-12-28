@@ -135,8 +135,10 @@ private enum class Popup { MENU, SESSIONS, NEW, CLOSE, COPY, CLEAR, EDIT, RECENT
     }
     val feed = remember(session.id) { model.ssh.terminal(session.id) } ?: return
     val surface = remember(context, feed) { TerminalSurface(context, feed.buffer) }
+    var reading by remember(feed) { mutableStateOf(feed.reading) }
+    var selection by remember(surface) { mutableStateOf<SelectionPosition?>(null) }
     val clipboard = LocalClipboardManager.current
-    var extra by rememberSaveable { mutableStateOf(false) }
+    var extra by remember { mutableStateOf(false) }
     var following by remember { mutableStateOf(true) }
     var popup by remember { mutableStateOf<Popup?>(null) }
     var input by remember { mutableStateOf("") }
@@ -165,7 +167,7 @@ private enum class Popup { MENU, SESSIONS, NEW, CLOSE, COPY, CLEAR, EDIT, RECENT
     DisposableEffect(feed, completionEnabled) {
         onDispose { candidates?.clear(); recent.clear() }
     }
-    val canSuggest = completionEnabled && following && popup == null && !extra && typing &&
+    val canSuggest = completionEnabled && !reading && selection == null && following && popup == null && !extra && typing &&
         editingSnippet == null && deletingSnippet == null
     LaunchedEffect(feed, owner, canSuggest, candidates) {
         matches = null
@@ -180,7 +182,9 @@ private enum class Popup { MENU, SESSIONS, NEW, CLOSE, COPY, CLEAR, EDIT, RECENT
             }
         }
     }
-    LaunchedEffect(feed, owner, preferences.lowPower) {
+    LaunchedEffect(feed, owner, preferences.lowPower, selection != null) {
+        // During selection the surface draws pinned rows and invalidates itself on gestures.
+        if (selection != null) return@LaunchedEffect
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             feed.changes.collect {
                 surface.postInvalidateOnAnimation()
@@ -192,9 +196,24 @@ private enum class Popup { MENU, SESSIONS, NEW, CLOSE, COPY, CLEAR, EDIT, RECENT
         if (!connected) { extra = false; modifiers = emptySet(); if (popup == Popup.SNIPPETS) popup = null }
     }
     BackHandler(immersive && !extra && popup == null) { fullScreen = false }
+    fun changeMode(read: Boolean) {
+        feed.reading = read
+        reading = read
+        surface.clearSelection()
+        surface.hideIme()
+        typing = false
+        matches = null
+        modifiers = emptySet()
+        extra = false
+        popup = null
+    }
+    BackHandler(reading && popup == null) { changeMode(false) }
     BackHandler(extra && popup == null) { extra = false }
     BackHandler(matches != null && canSuggest) { matches = null; typing = false }
+    BackHandler(selection != null) { surface.clearSelection() }
     fun showPopup(value: Popup) {
+        surface.clearSelection()
+        if (reading && value in setOf(Popup.EDIT, Popup.RECENT, Popup.SNIPPETS, Popup.CLEAR)) return
         typing = false
         if (ime) surface.hideIme()
         if (value == Popup.SNIPPETS) extra = false
@@ -208,6 +227,7 @@ private enum class Popup { MENU, SESSIONS, NEW, CLOSE, COPY, CLEAR, EDIT, RECENT
     }
     BackHandler(popup == Popup.SNIPPETS) { closeSnippets() }
     fun review(value: String) {
+        if (reading) return
         if (value.length > 32768) {
             model.report(R.string.input_too_long)
             return
@@ -218,7 +238,7 @@ private enum class Popup { MENU, SESSIONS, NEW, CLOSE, COPY, CLEAR, EDIT, RECENT
         showPopup(Popup.EDIT)
     }
     fun send(text: String, direct: Boolean = false) {
-        if (!connected || text.isEmpty()) return
+        if (!connected || reading || selection != null || text.isEmpty()) return
         matches = null
         if (completionEnabled && direct && text == "\r") {
             feed.buffer.prompt()?.let { recent.add(it.prefix) }
@@ -237,6 +257,8 @@ private enum class Popup { MENU, SESSIONS, NEW, CLOSE, COPY, CLEAR, EDIT, RECENT
         }
     }
     fun androidKeyboard() {
+        surface.clearSelection()
+        if (reading) { changeMode(false); return }
         extra = false
         if (popup == Popup.SNIPPETS) { dismiss(); surface.showIme() }
         else if (ime) surface.hideIme() else surface.showIme()
@@ -246,7 +268,16 @@ private enum class Popup { MENU, SESSIONS, NEW, CLOSE, COPY, CLEAR, EDIT, RECENT
         model.report(R.string.output_copied)
         dismiss()
     }
+    fun copySelection() {
+        val value = surface.selectedText()
+        when {
+            value == null -> model.report(R.string.output_too_long)
+            value.isEmpty() -> model.report(R.string.no_items)
+            else -> { surface.clearSelection(); copy(value) }
+        }
+    }
     fun paste() {
+        if (reading) return
         val value = clipboard.getText()?.text
         if (!value.isNullOrEmpty()) review(value) else model.report(R.string.no_items)
     }
@@ -274,10 +305,19 @@ private enum class Popup { MENU, SESSIONS, NEW, CLOSE, COPY, CLEAR, EDIT, RECENT
                     view.onTap = { typing = false; extra = false; dismiss(); surface.showIme() }
                     view.onFont = { size -> if (size != preferences.fontSize) model.preferences { it.copy(fontSize = size) } }
                     view.onSize = { width, height -> model.ssh.resize(session.id, width, height) }
-                    view.onSelect = { line -> output = line.takeIf { it.isNotBlank() }; showPopup(Popup.COPY) }
+                    view.onCopySelection = { copySelection() }
+                    view.onSelection = { position ->
+                        selection = position
+                        if (position != null) { typing = false; modifiers = emptySet() }
+                    }
                     view.onFollow = { following = it }
-                    view.configure(theme, preferences.fontSize, connected)
+                    view.configure(theme, preferences.fontSize, connected, reading)
                 })
+                selection?.let { position ->
+                    SelectionActions(position, theme, copy = { copySelection() },
+                        paste = if (reading || !connected) null else ({ surface.clearSelection(); paste() }),
+                        selectAll = { surface.selectAll() }, close = { surface.clearSelection() })
+                }
                 if (canSuggest) matches?.let { result ->
                     CommandSuggestions(result, surface, theme) { command ->
                         typing = false
@@ -288,7 +328,7 @@ private enum class Popup { MENU, SESSIONS, NEW, CLOSE, COPY, CLEAR, EDIT, RECENT
                         }
                     }
                 }
-                if (!following) {
+                if (!following && selection == null && (!reading || compact)) {
                     FilledTonalIconButton({ surface.follow() }, Modifier.align(Alignment.BottomEnd).padding(10.dp)) {
                         Icon(Icons.Outlined.VerticalAlignBottom, tr(R.string.follow))
                     }
@@ -301,8 +341,13 @@ private enum class Popup { MENU, SESSIONS, NEW, CLOSE, COPY, CLEAR, EDIT, RECENT
             Ltr {
                 SessionDock(session, label, sessions.size, theme, compact, ime,
                     back = { surface.hideIme(); fleet() }, switch = { showPopup(Popup.SESSIONS) },
-                    close = { showPopup(Popup.CLOSE) }, add = { showPopup(Popup.NEW) }, keyboard = { androidKeyboard() })
-                if (popup == Popup.SNIPPETS) {
+                    close = { showPopup(Popup.CLOSE) }, add = { showPopup(Popup.NEW) },
+                    keyboard = { androidKeyboard() }, reading = reading)
+                if (reading) {
+                    if (!compact) ReadingTools(theme, edit = { changeMode(false) },
+                        search = { output = null; showPopup(Popup.COPY) }, selectAll = { surface.selectAll() },
+                        top = { surface.scrollToStart() }, bottom = { surface.follow() })
+                } else if (popup == Popup.SNIPPETS) {
                     val deckHeight = if (ime) (available * .74f).coerceAtMost(305.dp)
                         else (available * .51f).coerceAtMost(345.dp)
                     SnippetDeck(snippets, theme, Modifier.height(deckHeight),
@@ -320,13 +365,15 @@ private enum class Popup { MENU, SESSIONS, NEW, CLOSE, COPY, CLEAR, EDIT, RECENT
                         keys = { closeSnippets(); extra = true }, history = { showPopup(Popup.RECENT) },
                         colors = { showPopup(Popup.COLORS) }, close = { closeSnippets() })
                 } else if (!compact || extra) {
-                    TerminalKeyboard(theme, extra, connected, modifiers,
+                    TerminalKeyboard(theme, extra, connected && selection == null, modifiers,
                         Modifier.heightIn(max = if (extra) available * .62f else 50.dp),
                         key = { stroke(it) }, toggle = {
+                            surface.clearSelection()
                             if (!extra) surface.hideIme()
                             extra = !extra
                         }, snippets = { showPopup(Popup.SNIPPETS) }, history = { showPopup(Popup.RECENT) },
-                        themes = { showPopup(Popup.COLORS) }, paste = { paste() }, tools = { showPopup(Popup.MENU) })
+                        themes = { showPopup(Popup.COLORS) }, paste = { paste() }, tools = { showPopup(Popup.MENU) },
+                        read = { changeMode(true) })
                 }
             }
         }
@@ -354,6 +401,7 @@ private enum class Popup { MENU, SESSIONS, NEW, CLOSE, COPY, CLEAR, EDIT, RECENT
             }, panel = { dismiss(); panel(it) }, font = { change ->
                 model.preferences { it.copy(fontSize = (it.fontSize + change).coerceIn(10,22)) }
             }, paste = { paste() }, keys = { dismiss(); surface.hideIme(); extra = !extra },
+            reading = reading, toggleMode = { changeMode(!reading) },
             immersive = immersive, toggleScreen = { dismiss(); fullScreen = !fullScreen })
         Popup.COPY -> output?.let { text ->
             OutputDialog(text, { output = null; dismiss() }) { copy(it); output = null }
@@ -406,7 +454,8 @@ private enum class Popup { MENU, SESSIONS, NEW, CLOSE, COPY, CLEAR, EDIT, RECENT
 
 @Composable private fun SessionDock(
     session: TerminalSession, label: String, count: Int, theme: TerminalPalette, compact: Boolean, ime: Boolean,
-    back: () -> Unit, switch: () -> Unit, close: () -> Unit, add: () -> Unit, keyboard: () -> Unit
+    back: () -> Unit, switch: () -> Unit, close: () -> Unit, add: () -> Unit, keyboard: () -> Unit,
+    reading: Boolean = false
 ) {
     val accent = Color(theme.accent)
     val bg = lerp(Color(theme.surface), if (theme.isLight) Color.Black else Color.White, .075f)
@@ -438,7 +487,8 @@ private enum class Popup { MENU, SESSIONS, NEW, CLOSE, COPY, CLEAR, EDIT, RECENT
             }
         }
         DockButton(Icons.Outlined.Add, R.string.new_session, action = add)
-        DockButton(if (ime) Icons.Outlined.KeyboardHide else Icons.Outlined.Keyboard, R.string.keyboard,
+        DockButton(if (reading) Icons.Outlined.Edit else if (ime) Icons.Outlined.KeyboardHide else Icons.Outlined.Keyboard,
+            if (reading) R.string.edit_mode else R.string.keyboard,
             session.state == ConnectionState.CONNECTED, keyboard)
     }
 }
@@ -472,7 +522,7 @@ private enum class Popup { MENU, SESSIONS, NEW, CLOSE, COPY, CLEAR, EDIT, RECENT
     current: TerminalSession, sessions: List<TerminalSession>, prefs: Preferences, sessionsFirst: Boolean,
     dismiss: () -> Unit, select: (String) -> Unit, showPopup: (Popup) -> Unit, panel: (Int) -> Unit,
     font: (Int) -> Unit, paste: () -> Unit, keys: () -> Unit,
-    immersive: Boolean, toggleScreen: () -> Unit
+    reading: Boolean, toggleMode: () -> Unit, immersive: Boolean, toggleScreen: () -> Unit
 ) {
     val active = current.state == ConnectionState.CONNECTED
     ModalBottomSheet(onDismissRequest = dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
@@ -535,14 +585,16 @@ private enum class Popup { MENU, SESSIONS, NEW, CLOSE, COPY, CLEAR, EDIT, RECENT
                 if (!sessionsFirst) Action(Icons.Outlined.Layers, R.string.sessions) { showPopup(Popup.SESSIONS) }
                 Action(if (immersive) Icons.Outlined.FullscreenExit else Icons.Outlined.Fullscreen,
                     if (immersive) R.string.exit_fullscreen else R.string.fullscreen, action = toggleScreen)
-                Action(Icons.Outlined.GridView, R.string.extra_keyboard, active, keys)
-                Action(Icons.Outlined.Edit, R.string.command, active) { showPopup(Popup.EDIT) }
-                Action(Icons.Outlined.ContentPaste, R.string.paste, active, paste)
+                Action(if (reading) Icons.Outlined.Edit else Icons.Outlined.MenuBook,
+                    if (reading) R.string.edit_mode else R.string.read_mode, active, toggleMode)
+                if (!reading) Action(Icons.Outlined.GridView, R.string.extra_keyboard, active, keys)
+                if (!reading) Action(Icons.Outlined.Edit, R.string.command, active) { showPopup(Popup.EDIT) }
+                if (!reading) Action(Icons.Outlined.ContentPaste, R.string.paste, active, paste)
                 Action(Icons.Outlined.Search, R.string.find_output) { showPopup(Popup.COPY) }
-                Action(Icons.Outlined.Code, R.string.snippets) { showPopup(Popup.SNIPPETS) }
-                Action(Icons.Outlined.History, R.string.recent) { showPopup(Popup.RECENT) }
+                if (!reading) Action(Icons.Outlined.Code, R.string.snippets) { showPopup(Popup.SNIPPETS) }
+                if (!reading) Action(Icons.Outlined.History, R.string.recent) { showPopup(Popup.RECENT) }
                 Action(Icons.Outlined.Palette, R.string.terminal_theme) { showPopup(Popup.COLORS) }
-                Action(Icons.Outlined.DeleteSweep, R.string.clear) { showPopup(Popup.CLEAR) }
+                if (!reading) Action(Icons.Outlined.DeleteSweep, R.string.clear) { showPopup(Popup.CLEAR) }
                 Action(Icons.Outlined.Close, R.string.disconnect) { showPopup(Popup.CLOSE) }
             }
         }
@@ -620,31 +672,6 @@ private enum class Popup { MENU, SESSIONS, NEW, CLOSE, COPY, CLEAR, EDIT, RECENT
         dismissButton = { TextButton(onClick = { model.ssh.decideTrust(session.id, false) }) { Text(tr(R.string.reject)) } })
 }
 
-@Composable private fun MetricsPanel(id: String, model: VesperViewModel) {
-    var data by remember(id) { mutableStateOf<ServerMetrics?>(null) }
-    var loading by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    fun refresh() { if (!loading) { loading = true; scope.launch {
-        try { data = model.ssh.metrics(id) } catch (_: Exception) { model.report(R.string.operation_failed) } finally { loading = false }
-    } } }
-    LaunchedEffect(id) { refresh() }
-    LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(4.dp, 8.dp)) {
-        item { SectionHeading(tr(R.string.metrics)) { IconButton(onClick = { refresh() }, enabled = !loading) { Icon(Icons.Outlined.Refresh, tr(R.string.refresh)) } } }
-        item { Text(tr(R.string.metrics_detail), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        if (loading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-        data?.let { m ->
-            items(listOf(R.string.uptime to m.uptime, R.string.memory to m.memory, R.string.disk to m.disk, R.string.load to m.load, R.string.os to m.os)) { (label, value) ->
-                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(tr(label), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Ltr { Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold) }
-                    }
-                }
-            }
-        }
-    }
-}
-
 @Composable private fun TunnelsPanel(session: TerminalSession, model: VesperViewModel) {
     var local by remember { mutableStateOf("8080") }
     var remote by remember { mutableStateOf("127.0.0.1") }
@@ -709,7 +736,7 @@ private enum class Popup { MENU, SESSIONS, NEW, CLOSE, COPY, CLEAR, EDIT, RECENT
                 update = { it.configure(theme, Preferences().fontSize, true) })
             SessionDock(session, host.name, 1, theme, false, false, {}, {}, {}, {}, {})
             TerminalKeyboard(theme, expanded, true, emptySet(), Modifier.heightIn(max = 400.dp),
-                {}, {}, {}, {}, {}, {}, {})
+                {}, {}, {}, {}, {}, {}, {}, {})
         }
     }
 }

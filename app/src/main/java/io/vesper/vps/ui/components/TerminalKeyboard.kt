@@ -48,7 +48,7 @@ private val moreKeys = listOf(
 @Composable internal fun TerminalKeyboard(
     theme: TerminalPalette, expanded: Boolean, enabled: Boolean, pressed: Set<String>,
     modifier: Modifier, key: (String) -> Unit, toggle: () -> Unit, snippets: () -> Unit,
-    history: () -> Unit, themes: () -> Unit, paste: () -> Unit, tools: () -> Unit
+    history: () -> Unit, themes: () -> Unit, paste: () -> Unit, tools: () -> Unit, read: () -> Unit
 ) {
     var more by remember(expanded) { mutableStateOf(false) }
     val surface = Color(theme.surface)
@@ -103,6 +103,7 @@ private val moreKeys = listOf(
             Row(Modifier.fillMaxWidth().height(50.dp).padding(horizontal = 4.dp).horizontalScroll(rememberScrollState()),
                 verticalAlignment = Alignment.CenterVertically) {
                 Tool(Icons.Outlined.GridView, R.string.extra_keyboard, action = toggle)
+                Tool(Icons.Outlined.MenuBook, R.string.read_mode, action = read)
                 Tool(Icons.Outlined.MoreHoriz, R.string.menu, action = tools)
                 SnippetsButton()
                 Tool(Icons.Outlined.ContentPaste, R.string.paste, action = paste)

@@ -92,4 +92,3 @@ data class TerminalSession(
 )
 data class Forward(val localPort: Int, val remoteHost: String, val remotePort: Int)
 data class RemoteFile(val name: String, val path: String, val directory: Boolean, val size: Long, val modified: Long)
-data class ServerMetrics(val uptime: String, val memory: String, val disk: String, val os: String, val load: String)

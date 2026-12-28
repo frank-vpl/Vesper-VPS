@@ -25,4 +25,6 @@ python3 scripts/check-resources.py
 
 On Unix with /bin/bash and Python 3.9 or newer, run `python3 scripts/check-pty.py` to test local interactive shell exit and command matching. The test uses a temporary home and disables Bash history.
 
+On Linux, `sh scripts/test-terminal.sh --local-metrics` additionally runs the bundled read-only collector on the local machine and checks the parsed result. It never opens an SSH connection.
+
 These commands work without Gradle or an Android SDK. See [Validation](VALIDATION.md) for their scope.

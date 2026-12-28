@@ -78,7 +78,52 @@ public final class TerminalChecks {
         equal(true,b.prompt()==null);
         System.out.println("Exit / Ctrl+D, transport loss, prompt detection and history checks passed.");
     }
+    private static void selection() {
+        TerminalBuffer b = new TerminalBuffer(8, 8);
+        b.resize(8, 3);
+        b.append("alpha beta gamma\r\n\r\nabc界e\u0301!");
+        TerminalBuffer.Selection range = b.selection();
+        long first = range.frame(-1).oldest;
+        range.word(first + 1, 0); // beta spans a soft wrap
+        equal("beta", range.text(30));
+        equal(first, range.startRow());
+        equal(6, range.startColumn());
+        equal(2, range.endColumn());
+        range.move(false, first + 3, 4); // trailing cell of wide character
+        equal("beta gamma\n\nabc界", range.text(30));
+        range.move(true, first + 3, 4);
+        equal("界", range.text(30));
+        range.move(false, first + 3, 5);
+        equal("界e\u0301", range.text(30));
+        range.move(true, first + 9, 7);
+        equal("e\u0301", range.text(30));
+        range.all();
+        equal(b.snapshot(), range.text(1000));
+        equal(true, range.text(3) == null);
+        String pinned = range.text(1000);
+        b.append("\rchanged\r\n");
+        for (int i = 0; i < 30; i++) b.append("new data\r\n");
+        b.resize(15, 5);
+        b.clear();
+        equal(pinned, range.text(1000));
+        equal("alpha be", range.frame(first).lines[0].text());
+        b.append("one\r\ntwo\r\nthree");
+        range = b.selection();
+        range.word(1, 14); // whitespace after line selects final word
+        equal("two", range.text(100));
+        range.move(true, 0, 1);
+        range.move(false, 2, 1);
+        equal("ne\ntwo\nth", range.text(100));
+        b.append("\033[?1049hscreen");
+        range = b.selection();
+        range.all();
+        equal("screen", range.text(100));
+        b.append("\033[?1049l");
+        equal("screen", range.text(100));
+        System.out.println("Selection, scrollback, wrap, Unicode and live-output isolation checks passed.");
+    }
     public static void main(String[] args) {
+        selection();
         shellTermination();
         commandCompletion();
         TerminalBuffer b = new TerminalBuffer();

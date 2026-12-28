@@ -42,6 +42,10 @@ Each runtime owns a TerminalFeed. The session list carries connection metadata. 
 
 TerminalBuffer keeps a page and a ring of earlier lines, with a combined cap of 1,500 rows or 600 in low-power mode. Frame requests share immutable rows, copying a row only when it is next edited. The canvas batches adjacent ASCII glyphs with matching styles. Scrollback export runs on demand. The renderer measures the actual monospace advance and line height for PTY sizing. It debounces insets changes during keyboard animations.
 
+A selection pins references to the retained rows using the same copy-on-write mechanism. Pointer movement maps to cell positions on that snapshot. The SSH reader keeps updating its own screen. Dismissing a selection releases the pinned rows and resumes rendering. Read mode belongs to the individual terminal feed. Input is checked in the view, screen actions and SSH writer.
+
+Metrics uses one separate execution channel with a fixed script from the app resources. The collector reads system counters and OS release labels, and samples CPU activity and interface throughput. The Java parser checks for a completion marker and validates numeric fields independently. The panel retains the last successful sample only while open.
+
 A per-runtime mutex serializes outgoing keys before they move to the IO dispatcher. Each send checks its original stream identity again before writing. A different shell cannot inherit queued writes from a past connection.
 
 

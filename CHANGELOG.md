@@ -2,6 +2,12 @@
 
 All notable changes to Vesper VPS are documented here.
 
+## [0.5.0] - 2026-12-28
+
+- Select terminal text in place with a long press, adjustable handles, edge scrolling and a floating toolbar. Soft-wrapped lines copy as one command.
+- Read mode hides input controls, blocks terminal writes and adds search, Select all and top and bottom shortcuts. Use the pencil for Edit mode.
+- Metrics shows the detected Linux release, kernel, architecture, uptime, CPU topology and activity, load, available memory, swap, root disk and network counters in one on-demand request.
+
 ## [0.4.0] - 2026-12-28
 
 - A shell that exits with `exit`, `logout` or Ctrl+D closes its session even if the SSH exit status arrives after EOF. A lost connection can still retry.

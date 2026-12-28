@@ -24,6 +24,8 @@
 
 ---
 
+- **New in 0.5.0 — reading and copying** — tap the book icon to scroll without typing. Long-press the terminal to select text and drag the handles across lines. Use the pencil to return to Edit mode.
+- **Server status** — open Metrics from the session menu for the detected Linux distribution, CPU details, memory, disk, swap and network counters.
 - **New in 0.4.0** — resume a session from Fleet, insert a snippet from the terminal and tap a suggestion to complete a previous command. Disable suggestions in **Settings → Terminal → Command autocomplete**. A normal shell exit closes the session even with automatic reconnection enabled. See the [changes](CHANGELOG.md) and [validation record](docs/VALIDATION.md).
 - **New in 0.3.0** — a full-screen terminal with direct input, session switcher, two extended keyboard layouts, output search, paste review and pinch zoom, backed by a bounded VT screen with ANSI colors, alternate-screen handling, application cursor keys and resize support. Fleet, searchable Toolkit, SFTP breadcrumbs and folder search, live appearance preview and all eight locales were refreshed. See the [terminal guide](docs/Terminal.md).
 - **Hide-IP by default** — host/session lists mask addresses (for example `*****.89`) with an eye toggle; edit forms and connections keep the real address.
@@ -70,7 +72,7 @@ Vesper VPS is a native Kotlin and Jetpack Compose app for managing your own VPS 
 
 - PTY terminal with streaming UTF-8 output, bounded scrollback, ANSI cursor/erase parsing, Ctrl/Tab/Esc/arrows/function keys, masked input and snippets inserted for review before sending
 - SFTP directory browsing, folder creation, upload and download through Android Storage Access Framework — no broad filesystem permissions
-- On-demand Linux health: uptime, root filesystem, memory, kernel and load over SSH
+- [On-demand Linux metrics](docs/Terminal.md#server-metrics) with CPU activity, load, system details and network throughput over SSH
 - Local TCP SSH forwarding bound to 127.0.0.1, added and removed while connected
 
 ### Vault, backup and privacy
@@ -105,7 +107,7 @@ Get the latest signed APK from [GitHub Releases](https://github.com/frank-vpl/Ve
 
 ## Release status
 
-Version 0.4.0 is the current public development release. Its terminal engine passed standalone JVM checks and CI build/test/lint; full xterm compatibility is not guaranteed, so advanced curses/TUI programs may still need work. Test with non-critical servers first and report issues with your Android version and device model.
+Version 0.5.0 is the current public development release. Its terminal engine passed standalone JVM checks and CI build/test/lint; full xterm compatibility is not guaranteed, so advanced curses/TUI programs may still need work. Test with non-critical servers first and report issues with your Android version and device model.
 
 ## Build from source
 

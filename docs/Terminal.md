@@ -6,20 +6,30 @@ Connect from Fleet or resume a shell from Sessions. The terminal replaces the na
 
 | Gesture or control | Result |
 | --- | --- |
-| Tap the output | Focus the shell and show the Android keyboard |
+| Tap the output | Open the keyboard in Edit mode or dismiss a selection |
+| Book icon | Enter Read mode for scrolling and copying |
+| Pencil icon | Return to Edit mode |
 | Keyboard button | Show or hide the Android keyboard |
 | Grid button | Open the extended keyboard. The lower-left button switches between two key sets |
 | Swipe across the shortcut strip | Reach arrow keys, Shift+Tab, Alt, Shift, common controls, Return, palette and editor history |
 | Ctrl, Alt or Shift | Arm a modifier for the next key. Tap again to cancel |
 | Swipe vertically | Read earlier output. Use the down button to follow the live prompt |
 | Pinch | Change the terminal text size from 10 to 22 sp |
-| Long-press a line | Open a selectable copy of the line |
+| Long-press text | Select a word. Drag either handle to include more characters or lines |
 | Three dots → Find and copy output | Filter a snapshot of scrollback and copy the matching lines |
 | Three dots → Full screen | Hide Android system bars. Use Back or Exit full screen to restore them |
 | Session name | Switch shells or access Files, Metrics and Tunnels |
 | Plus | Open another connection, including a second shell on the same host |
 | Left chevron | Return to Fleet and keep the session open |
 | Cross | Confirm disconnection of the selected shell and its tunnels |
+
+## Read, select and copy
+
+Edit mode is the default for new sessions. Tap the book on the shortcut strip or choose **Read mode** in the session menu. Scroll, search, jump to the beginning or end, or select the entire retained output. The keyboard stays hidden and interactive terminal writes are blocked. The server continues running. This mode applies to the terminal input only. Other tools such as Files remain available.
+
+Long-press a word in either mode and drag a handle. Hold near an edge to scroll through earlier or later lines. The selected view stays steady as the server sends more output. Choose **Copy** or **Select all**. In Edit mode, **Paste** opens the input review screen. Tap outside the selection or press Back to release it. Tap the pencil to return to Edit mode.
+
+A selection preserves hard line breaks and joins soft wraps. Copy is limited to 200,000 characters, including line breaks. Use a smaller range for larger logs. A keyboard shortcut of Ctrl+C copies highlighted text. With no selection in Edit mode, Ctrl+C still goes to the remote program. In Read mode, Ctrl+A selects the retained output and the arrow and page keys scroll. Zooming or resizing clears a selection.
 
 ## Entering commands
 
@@ -43,10 +53,22 @@ Tap **{}** to open the panel below the terminal. Search by name or command. Tap 
 
 Type `exit` and press Return, or press Ctrl+D at an empty prompt. When the remote shell ends, Vesper closes that session and shows the remaining shell or Fleet. In a nested shell or interactive program, Ctrl+D goes to that program first. Automatic reconnection remains available after network loss. To leave a session running, use the left chevron instead and resume it from Fleet.
 
+## Server metrics
+
+Tap the session name and choose **Metrics**. Each visit or manual refresh requests one read-only Linux sample on a separate SSH channel. The timestamp shows the last successful refresh in local device time. A failed refresh keeps that reading visible with a retry button.
+
+- The system section uses the server’s OS release file, with a fallback to the kernel name. The detected OS leaves your saved host badge unchanged.
+- The CPU ring shows sampled activity over roughly one second. I/O wait and steal time appear separately. Logical CPUs, reported cores, model, vendor, cache and a clock sample reflect the values exposed by the VPS. The clock comes from the first reported frequency.
+- Load averages cover 1, 5 and 15 minutes. The task count shows runnable tasks and total tasks.
+- Memory usage uses total minus available memory, with a free, buffer and cache estimate on older systems. Disk figures cover the root filesystem. Available capacity can exclude reserved blocks.
+- Receive and transmit totals combine non-loopback interfaces. Rates use the measured interval between samples. These totals can include virtual interfaces and can differ from provider billing.
+
+The probe uses a POSIX shell and standard Linux tools and files. It requires no elevated privileges. Unavailable readings show a dash or are omitted. If SSH command execution is disabled, the panel can report a failed refresh while the interactive shell remains available.
+
 ## Scope
 
 The built-in emulator handles common VT cursor and erase operations, scroll regions, alternate screens, application cursor keys, 16 and 256 colors, RGB, bold, underline and inverse video. It ignores remote operating-system commands, including clipboard requests. Advanced terminal queries, mouse reporting, some emoji sequences, text shaping and complex full-screen programs may need further work. Reconnection opens a new shell. Use a server-side multiplexer if you need a persistent process.
 
 ## Preview without a server
 
-Open the project in Android Studio and sync Gradle. Open the two previews at the end of SessionScreen.kt in Design or Split mode. They use the production terminal view, session controls and keyboard with sample output. They make no network connection. See [Validation](VALIDATION.md) for the remaining device checks.
+Open the project in Android Studio and sync Gradle. Open the two previews at the end of SessionScreen.kt in Design or Split mode. They use the production terminal view, session controls and keyboard with sample output. The MetricsPanel.kt preview also uses local sample data. These previews make no network connection. See [Validation](VALIDATION.md) for the remaining device checks.

@@ -2,11 +2,13 @@
 
 ## Verified for this source update
 
-- Started from the 92 source files at commit `2d2fccb66769407d4b71d35faa9fb8c9a482616b` (0.3.0).
+- Started from the 0.4.0 source at commit `6a1d287` and applied the supplied selection/metrics source update.
 - Compiled the Java terminal engine and standalone checks with JDK 21 targeting Java 17. Verified shell exit, channel EOF, missing status, transport loss, command matching, history filters, wrapped prompts and stale selections.
 - Ran an isolated interactive Bash in a local pseudo-terminal. Checked the visible prompt and the expected statuses for `exit`, Ctrl+D and `exit 7` with the production Java terminal and exit logic.
 - Exercised 50,000 randomized terminal operations, 100,000 output lines and concurrent output, resizing and frame access.
-- Parsed 35 Kotlin and Gradle Kotlin files for syntax using Tree-sitter. Validated XML resources and the same 215 string keys across eight locales.
+- Verified single-word and multiline selection across blank lines, wide characters, combining marks, soft wraps and alternate screens. Checked snapshot stability while output replaced the scrollback, and the clipboard size guard.
+- Tested the metrics parser against Ubuntu and Alpine examples, missing fields, counter resets and truncated results. Executed the same read-only shell collector locally on Linux and checked its parsed data.
+- Parsed 37 Kotlin and Gradle Kotlin files for syntax using Tree-sitter. Validated XML resources and the same 242 string keys across eight locales.
 - Checked the wrapper JAR against the repository checksum.
 
 ## Limitations
@@ -25,6 +27,9 @@ See [Building](Building.md) for reproduction steps.
 | Layout | Portrait compact phone, landscape, tablet split-view, 200% font, RTL Arabic/Persian, dark/light/system |
 | SSH trust | Unknown key shows exact independently verifiable SHA-256; rejection blocks; accepted pin persists; changed key blocks even on retry |
 | Auth | Test password, RSA PEM, encrypted private key and modern OpenSSH key types; test failed auth and passphrase |
+| Read and edit | Switch modes with both keyboards open. In Read mode, verify taps, paste and physical keys send no terminal input. Switch sessions, resume and verify the mode. Return to Edit mode and check normal typing. |
+| Selection | Drag both handles across wraps, CJK glyphs and blank lines. Test edge scrolling, Back, Copy, Select all, paste review, rotation, rapidly changing output and hardware Ctrl+C. |
+| Metrics | Compare against the server OS release, CPU counters and root filesystem. Verify refresh, retry, restricted exec, missing counters and closing the panel during a refresh. |
 | Shell exit | Enable reconnect, try exit and Ctrl+D at an empty prompt and verify no new login. Repeat with two sessions and a nested shell. |
 | Suggestions | Check prefix matches, insert without Return, disable and relaunch, switch hosts, try a server without SFTP and test hidden input. |
 | Fleet and snippets | Resume each of two shells on the same host, use search and group filters, insert a snippet, review multiline commands and test editing. |
