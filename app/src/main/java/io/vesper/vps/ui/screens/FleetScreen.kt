@@ -279,7 +279,7 @@ import io.vesper.vps.ui.components.*
     val saved = credentials.firstOrNull { it.id == selected }
     AlertDialog(onDismissRequest = dismiss, title = { Text(host.name) }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Ltr { Text(host.displayAddress(hideIp)) }
+            Ltr { Text(host.displayAddress(true)) }
             Text(tr(R.string.no_credential), style = MaterialTheme.typography.bodySmall)
             if (credentials.isNotEmpty()) Box {
                 OutlinedButton(onClick = { menu = true }, modifier = Modifier.fillMaxWidth()) { Text(saved?.name ?: tr(R.string.choose_credential)); Icon(Icons.Outlined.ExpandMore, null) }
