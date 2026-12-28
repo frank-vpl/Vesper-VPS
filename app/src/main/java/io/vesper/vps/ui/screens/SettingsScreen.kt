@@ -1,0 +1,161 @@
+package io.vesper.vps.ui.screens
+
+import android.Manifest
+import android.os.Build
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.os.LocaleListCompat
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import io.vesper.vps.R
+import io.vesper.vps.domain.*
+import io.vesper.vps.ui.VesperViewModel
+import io.vesper.vps.ui.components.*
+
+@Composable fun SettingsScreen(p: Preferences, model: VesperViewModel, working: Boolean) {
+    val context = LocalContext.current
+    var notificationGranted by remember { mutableStateOf(Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) }
+    val requestNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { notificationGranted = it }
+    var languageMenu by remember { mutableStateOf(false) }
+    var backupMode by remember { mutableStateOf<Boolean?>(null) }
+    var pendingPassword by remember { mutableStateOf("") }
+    val exportZip = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri != null && pendingPassword.isNotEmpty()) model.backup(uri, pendingPassword)
+        pendingPassword = ""
+    }
+    val importZip = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null && pendingPassword.isNotEmpty()) model.restore(uri, pendingPassword)
+        pendingPassword = ""
+    }
+    val languages = linkedMapOf("en" to "English", "ar" to "العربية", "fa" to "فارسی", "zh" to "简体中文",
+        "ru" to "Русский", "tr" to "Türkçe", "de" to "Deutsch", "fr" to "Français")
+    LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, 28.dp)) {
+        item { LargeHeading(tr(R.string.settings), tr(R.string.local_only)) }
+        item { SectionHeading(tr(R.string.appearance)) }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        listOf(Appearance.DARK to R.string.dark, Appearance.LIGHT to R.string.light, Appearance.SYSTEM to R.string.system).forEach { (appearance, id) ->
+                            FilterChip(p.appearance == appearance, { model.preferences { it.copy(appearance = appearance) } }, { Text(tr(id), maxLines = 1) })
+                        }
+                    }
+                    HorizontalDivider()
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(tr(R.string.language), Modifier.weight(1f))
+                        Box {
+                            OutlinedButton(onClick = { languageMenu = true }) { Text(languages[p.language] ?: "English"); Icon(Icons.Outlined.ExpandMore, null) }
+                            DropdownMenu(languageMenu, { languageMenu = false }) {
+                                languages.forEach { (code, name) ->
+                                    DropdownMenuItem(text = { Text(name) }, onClick = {
+                                        languageMenu = false
+                                        context.getSharedPreferences("appearance", Context.MODE_PRIVATE).edit().putString("locale", code).apply()
+                                        model.preferences { it.copy(language = code) }
+                                        AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(code))
+                                    })
+                                }
+                            }
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(tr(R.string.font_size), Modifier.weight(1f)); Text("${p.fontSize} sp")
+                    }
+                    Text(tr(R.string.terminal_palette), style = MaterialTheme.typography.labelLarge)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(listOf(TerminalPalette.MINT to R.string.palette_mint, TerminalPalette.AMBER to R.string.palette_amber,
+                            TerminalPalette.ICE to R.string.palette_ice, TerminalPalette.PAPER to R.string.palette_paper)) { (palette, label) ->
+                            FilterChip(p.palette == palette, { model.preferences { it.copy(palette = palette) } }, { Text(tr(label)) })
+                        }
+                    }
+                    var font by remember(p.fontSize) { mutableFloatStateOf(p.fontSize.toFloat()) }
+                    Slider(font, { font = it }, valueRange = 10f..22f, steps = 11,
+                        onValueChangeFinished = { model.preferences { it.copy(fontSize = font.toInt()) } })
+                }
+            }
+        }
+        item { SectionHeading(tr(R.string.network)) }
+        item { SettingSwitch(tr(R.string.auto_reconnect), tr(R.string.reconnect_detail), p.reconnect) { value -> model.preferences { it.copy(reconnect = value) } } }
+        item { SettingSwitch(tr(R.string.keep_alive), tr(R.string.keep_alive_detail), p.keepAlive) { value -> model.preferences { it.copy(keepAlive = value) } } }
+        if (!notificationGranted && Build.VERSION.SDK_INT >= 33) item {
+            OutlinedButton(onClick = { requestNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) }, modifier = Modifier.fillMaxWidth()) {
+                Text(tr(R.string.notification_permission))
+            }
+        }
+        item { SettingSwitch(tr(R.string.low_power), tr(R.string.low_power_detail), p.lowPower) { value -> model.preferences { it.copy(lowPower = value) } } }
+        item { SectionHeading(tr(R.string.security)) }
+        item { SettingSwitch(tr(R.string.secure_screen), tr(R.string.secure_screen_detail), p.secureScreen) { value -> model.preferences { it.copy(secureScreen = value) } } }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Text(tr(R.string.backup_detail), style = MaterialTheme.typography.bodyMedium)
+                    if (working) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    Button(onClick = { backupMode = true }, enabled = !working, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Outlined.FileUpload, null); Spacer(Modifier.width(7.dp)); Text(tr(R.string.backup))
+                    }
+                    OutlinedButton(onClick = { backupMode = false }, enabled = !working, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Outlined.FileDownload, null); Spacer(Modifier.width(7.dp)); Text(tr(R.string.restore))
+                    }
+                }
+            }
+        }
+        item { SectionHeading(tr(R.string.battery)) }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(tr(R.string.battery_detail), style = MaterialTheme.typography.bodyMedium)
+                    OutlinedButton(onClick = { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))) }) {
+                        Text(tr(R.string.battery_settings))
+                    }
+                }
+            }
+        }
+        item { InfoCard(Icons.Outlined.Info, tr(R.string.about), "Vesper VPS 0.1.0 • Android 6+\n" + tr(R.string.terminal_detail)) }
+    }
+    backupMode?.let { export ->
+        var password by remember(export) { mutableStateOf("") }
+        var repeat by remember(export) { mutableStateOf("") }
+        AlertDialog(onDismissRequest = { backupMode = null }, title = { Text(tr(if (export) R.string.backup else R.string.restore)) },
+            text = { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(tr(if (export) R.string.backup_detail else R.string.restore_detail))
+                OutlinedTextField(password, { password = it }, label = { Text(tr(if (export) R.string.backup_password else R.string.passphrase)) },
+                    visualTransformation = PasswordVisualTransformation(), singleLine = true)
+                if (export) OutlinedTextField(repeat, { repeat = it }, label = { Text(tr(R.string.repeat_password)) },
+                    visualTransformation = PasswordVisualTransformation(), singleLine = true)
+            } },
+            confirmButton = { Button(onClick = {
+                pendingPassword = password
+                backupMode = null
+                if (export) exportZip.launch("vesper-vault.zip") else importZip.launch(arrayOf("application/zip", "application/octet-stream"))
+            }, enabled = if (export) password.length >= 12 && password == repeat else password.isNotEmpty()) { Text(tr(R.string.choose_file)) } },
+            dismissButton = { TextButton(onClick = { backupMode = null }) { Text(tr(R.string.cancel)) } })
+    }
+}
+@Composable private fun SettingSwitch(title: String, description: String, value: Boolean, change: (Boolean) -> Unit) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(title, style = MaterialTheme.typography.titleSmall)
+                Text(description, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            }
+            Switch(value, change)
+        }
+    }
+}

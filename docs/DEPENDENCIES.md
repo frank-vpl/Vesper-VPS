@@ -1,0 +1,3 @@
+# Dependencies
+
+The Gradle wrapper binaries and scripts are official Gradle 8.13 files distributed under Apache License 2.0; the wrapper SHA-256 is included. AndroidX, Kotlin, coroutines, Compose and AGP are resolved by Gradle instead of bundling their binaries in this source archive. SSH transport uses the mwiede JSch fork (BSD-style license); read its upstream license and dependency metadata when preparing a release. Material icons come from AndroidX Compose Material Icons. No logos or UI assets from the provided reference screenshots are included. Review and include all required dependency license notices when distributing an APK.

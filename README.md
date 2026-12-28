@@ -1,0 +1,127 @@
+<div align="center">
+
+[English](README.md) · [فارسی](README.fa.md) · [中文](README.zh.md) · [Русский](README.ru.md)
+
+<img src="docs/brand/vesper.svg" width="120" alt="Vesper VPS logo" />
+
+# Vesper VPS
+
+**A native Android SSH and VPS manager — fleet, terminal, SFTP, tunnels and an encrypted credential vault, with no account and no cloud.**
+
+[![Latest release](https://img.shields.io/github/v/release/frank-vpl/Vesper-VPS?style=for-the-badge&label=Latest%20release&color=101719)](https://github.com/frank-vpl/Vesper-VPS/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/frank-vpl/Vesper-VPS/total?style=for-the-badge&label=Downloads&color=73E2BE)](https://github.com/frank-vpl/Vesper-VPS/releases)
+[![Android](https://img.shields.io/badge/Android-6.0%2B-3ddc84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/frank-vpl/Vesper-VPS/releases/latest)
+[![License](https://img.shields.io/badge/License-GPL--3.0-blue?style=for-the-badge)](LICENSE)
+
+[![Stars](https://img.shields.io/github/stars/frank-vpl/Vesper-VPS?style=flat-square)](https://github.com/frank-vpl/Vesper-VPS/stargazers)
+[![Forks](https://img.shields.io/github/forks/frank-vpl/Vesper-VPS?style=flat-square)](https://github.com/frank-vpl/Vesper-VPS/forks)
+[![Issues](https://img.shields.io/github/issues/frank-vpl/Vesper-VPS?style=flat-square)](https://github.com/frank-vpl/Vesper-VPS/issues)
+[![Last commit](https://img.shields.io/github/last-commit/frank-vpl/Vesper-VPS?style=flat-square)](https://github.com/frank-vpl/Vesper-VPS/commits)
+
+[Download](https://github.com/frank-vpl/Vesper-VPS/releases/latest) · [Getting started](docs/Getting-Started.md) · [Documentation](docs/README.md) · [Changelog](CHANGELOG.md) · [Discussions](https://github.com/frank-vpl/Vesper-VPS/discussions)
+
+</div>
+
+---
+
+## Highlights
+
+- **Fleet first** — hosts with search, favorites, groups, notes, OS badges and quick SSH endpoint parsing
+- **Real SSH sessions** — multiple sessions, password and key authentication, strict host-key verification with first-use fingerprint confirmation
+- **Terminal + SFTP** — PTY terminal with special keys and snippets, plus SFTP browsing, upload and download
+- **Encrypted vault** — device-encrypted credentials, RSA-3072 key generation and passphrase-protected encrypted backups
+- **No account, no ads, no analytics, no cloud** — your servers and secrets stay on your device
+- **8 languages** — English, Persian and Arabic with RTL, Simplified Chinese, Russian, Turkish, German and French
+
+## Design concepts
+
+<div align="center">
+
+<img src="docs/screenshots/fleet.jpg" width="24%" alt="Vesper VPS Fleet concept" />
+<img src="docs/screenshots/terminal.jpg" width="24%" alt="Vesper VPS Terminal concept" />
+<img src="docs/screenshots/sftp.jpg" width="24%" alt="Vesper VPS SFTP concept" />
+<img src="docs/screenshots/settings.jpg" width="24%" alt="Vesper VPS Settings concept" />
+
+</div>
+
+> These are design concept renders from the brand pack, not screenshots from a running APK.
+
+## Overview
+
+Vesper VPS is a native Kotlin and Jetpack Compose app for managing your own VPS fleet from Android. Add hosts, connect over SSH, run commands in a terminal, move files over SFTP, check Linux server health on demand and open local TCP port forwards — all from one Material 3 interface designed for compact phones, tablets and constrained devices.
+
+## Features
+
+### Fleet and connection
+
+- Host creation, edit and delete with search, favorites, grouping, recent sort, notes and 24 colored operating-system badges
+- Quick connect by pasting an SSH command or URI
+- Multiple SSH sessions with password or SSH key authentication
+- First-use SHA-256 host fingerprint confirmation and strict verification afterwards; a changed key is blocked, never silently replaced
+- Explicit reconnect and retry with bounded exponential backoff and jitter
+
+### Terminal, files and tunnels
+
+- PTY terminal with streaming UTF-8 output, bounded scrollback, ANSI cursor/erase parsing, Ctrl/Tab/Esc/arrows/function keys, masked input and snippets inserted for review before sending
+- SFTP directory browsing, folder creation, upload and download through Android Storage Access Framework — no broad filesystem permissions
+- On-demand Linux health: uptime, root filesystem, memory, kernel and load over SSH
+- Local TCP SSH forwarding bound to 127.0.0.1, added and removed while connected
+
+### Vault, backup and privacy
+
+- Device-encrypted reusable passwords and private keys, key-file import and RSA-3072 key generation with a copyable public key
+- Passphrase-protected authenticated ZIP backup and restore of hosts, credentials, groups and snippets
+- Known-host management, optional screenshot protection and bounded activity history without command logs
+- No account, advertisements, analytics, embedded web views or cloud dependency; OS cloud backup is disabled
+
+### Experience
+
+- Original mint/petrol Material 3 identity with light, dark and system appearance
+- Bottom navigation on phones; navigation rail and two-pane fleet on expanded tablets
+- 8 interface languages including Persian and Arabic RTL; terminal endpoints and output stay LTR
+- Foreground-service notification for active sessions, optional keepalive and a low-power mode
+
+## Download
+
+Get the latest signed APK from [GitHub Releases](https://github.com/frank-vpl/Vesper-VPS/releases/latest). Vesper VPS requires Android 6.0 (API 23) or newer. There is one universal APK for every architecture — the app contains no native libraries.
+
+| Build | Who it is for |
+| --- | --- |
+| **universal** | Every Android device — the only build you need |
+
+> Verify your download against the SHA-256 checksum published with each release before installing.
+
+## Getting started
+
+1. **Download and install** the universal APK from the [latest release](https://github.com/frank-vpl/Vesper-VPS/releases/latest).
+2. **Add a credential** in Toolkit → Credentials, or use a temporary password/key, then add your host in Fleet.
+3. **Connect and verify** — on first connection, independently check the displayed SHA-256 host fingerprint against your server or provider before accepting it.
+
+## Release status
+
+Version 0.1.0 is the first public development release. The terminal is a line-oriented VT-style viewport, not a full xterm emulator, so advanced curses/TUI programs are not guaranteed. Test with non-critical servers first and report issues with your Android version and device model.
+
+## Build from source
+
+Requirements: JDK 17, Android SDK platform 36 and Build Tools 36.0.0.
+
+```bash
+./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+```
+
+CI builds, tests, signs and publishes releases through GitHub Actions — see `.github/workflows/android.yml`.
+
+## Tech stack
+
+- **UI** — Kotlin · Jetpack Compose · Material 3
+- **SSH** — mwiede JSch fork · SFTP · local port forwarding
+- **Storage** — Android Keystore · AES-256-GCM encrypted vault
+- **Build** — Gradle · GitHub Actions
+
+## Developer
+
+**Hossein Pira** — Telegram [@h3dev](https://t.me/h3dev) · GitHub [@frank-vpl](https://github.com/frank-vpl) · h3dev.pira@gmail.com
+
+## License
+
+Vesper VPS is free software licensed under the [GNU General Public License v3.0](LICENSE). Third-party components and their licenses are listed in [licenses/README.md](licenses/README.md). See [CHANGELOG.md](CHANGELOG.md) for what changed in every version.
