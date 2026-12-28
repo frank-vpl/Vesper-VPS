@@ -32,7 +32,7 @@ See [Building](Building.md) for reproduction steps.
 | Metrics | Compare against the server OS release, CPU counters and root filesystem. Verify refresh, retry, restricted exec, missing counters and closing the panel during a refresh. |
 | Shell exit | Enable reconnect, try exit and Ctrl+D at an empty prompt and verify no new login. Repeat with two sessions and a nested shell. |
 | Suggestions | Check prefix matches, insert without Return, disable and relaunch, switch hosts, try a server without SFTP and test hidden input. |
-| Fleet and snippets | Resume each of two shells on the same host, use search and group filters, insert a snippet, review multiline commands and test editing. |
+| Fleet and snippets | Resume each of two shells on the same host, tap a Toolkit group to open filtered Fleet, search/select/create/clear a group in add/edit host, use search and group filters, insert a snippet, review multiline commands and test editing. |
 | About | Open Telegram, GitHub and email, including a device without a mail app. |
 | Reconnect | Switch Wi-Fi/cellular, airplane mode, packet loss and server restart; no commands replay and no tunnels persist silently |
 | Terminal | Direct IME and hardware keys, Ctrl+C, Tab, shell history, masked editor, multiline review, rapid input, alternate screens and pinch zoom |

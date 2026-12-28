@@ -152,4 +152,6 @@
     <string name="day_short">d</string>
     <string name="kernel">Kernel</string>
     <string name="architecture">Architecture</string>
+    <string name="search_or_create_group">Search or create a group</string>
+    <string name="no_group">No group</string>
 </resources>

@@ -245,4 +245,6 @@
     <string name="day_short">天</string>
     <string name="kernel">内核</string>
     <string name="architecture">架构</string>
+    <string name="search_or_create_group">搜索或新建分组</string>
+    <string name="no_group">无分组</string>
 </resources>

@@ -39,9 +39,8 @@ import io.vesper.vps.domain.*
 import io.vesper.vps.ui.VesperViewModel
 import io.vesper.vps.ui.components.*
 
-@Composable fun FleetScreen(vault: Vault, sessions: List<TerminalSession>, model: VesperViewModel, resume: (String) -> Unit, onConnect: (Host) -> Unit) {
+@Composable fun FleetScreen(vault: Vault, sessions: List<TerminalSession>, model: VesperViewModel, group: String, onGroupChange: (String) -> Unit, resume: (String) -> Unit, onConnect: (Host) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
-    var group by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableIntStateOf(0) }
     var recent by rememberSaveable { mutableStateOf(false) }
     var quick by remember { mutableStateOf(false) }
@@ -62,7 +61,7 @@ import io.vesper.vps.ui.components.*
     val groups = remember(vault.groups, groupCounts) { (vault.groups + groupCounts.keys).filter(String::isNotBlank).distinct().sorted() }
     val favorites = remember(vault.hosts) { vault.hosts.count { it.favorite } }
     val hide = vault.preferences.hideIp
-    LaunchedEffect(groups) { if (group !in groups) group = "" }
+    LaunchedEffect(groups, group) { if (group.isNotEmpty() && group !in groups) onGroupChange("") }
     val ordered = remember(vault.hosts, recent) {
         vault.hosts.sortedWith(if (recent) compareByDescending<Host> { it.lastUsed }.thenBy { it.name.lowercase() }
             else compareByDescending<Host> { it.favorite }.thenBy { it.name.lowercase() })
@@ -109,11 +108,11 @@ import io.vesper.vps.ui.components.*
                                                 tint = if (group.isEmpty()) c.onSurfaceVariant else c.primary)
                                         }
                                         DropdownMenu(groupMenu, { groupMenu = false }) {
-                                            DropdownMenuItem(text = { Text(tr(R.string.all)) }, onClick = { group = ""; groupMenu = false })
+                                            DropdownMenuItem(text = { Text(tr(R.string.all)) }, onClick = { onGroupChange(""); groupMenu = false })
                                             groups.forEach { name ->
                                                 DropdownMenuItem(text = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                                     trailingIcon = { Text((groupCounts[name] ?: 0).toString()) },
-                                                    onClick = { group = name; groupMenu = false })
+                                                    onClick = { onGroupChange(name); groupMenu = false })
                                             }
                                         }
                                     }
@@ -131,7 +130,7 @@ import io.vesper.vps.ui.components.*
                     item(key = "fleet:filters") {
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
                             if (group.isNotEmpty()) item {
-                                FilterChip(true, { group = "" }, { Text(group, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                FilterChip(true, { onGroupChange("") }, { Text(group, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.widthIn(max = 140.dp)) }, trailingIcon = { Icon(Icons.Outlined.Close, tr(R.string.clear), Modifier.size(15.dp)) })
                             }
                             item { FleetFilter(tr(R.string.all_hosts), vault.hosts.size, filter == 0) { filter = 0 } }
@@ -155,7 +154,7 @@ import io.vesper.vps.ui.components.*
                     if (vault.hosts.isEmpty()) {
                         WelcomeCard({ editor = Host() }, { quick = true })
                     } else EmptyState(Icons.Outlined.Search, tr(R.string.no_results)) {
-                        TextButton({ group = ""; query = ""; filter = 0 }) { Text(tr(R.string.reset_filters)) }
+                        TextButton({ onGroupChange(""); query = ""; filter = 0 }) { Text(tr(R.string.reset_filters)) }
                     }
                 }
                 items(visible, key = { "host:" + it.id }) { host ->
@@ -353,6 +352,9 @@ import io.vesper.vps.ui.components.*
     val savedCredential = vault.credentials.firstOrNull { it.id == credential }
     val hasSavedPassword = savedCredential?.type == Auth.PASSWORD
     var showOs by remember { mutableStateOf(false) }
+    var showGroups by remember { mutableStateOf(false) }
+    val availableGroups = remember(vault.groups, vault.hosts, host.group) { GroupPicker.available(vault.groups, vault.hosts.map { it.group }, host.group) }
+    val matchingGroups = remember(availableGroups, group) { GroupPicker.matching(availableGroups, group) }
     var showCred by remember { mutableStateOf(false) }
     val revised = host.copy(name = name.trim(), address = address.trim().removePrefix("[").removeSuffix("]"), port = port.toIntOrNull() ?: 0,
         user = user.trim(), group = group.trim(), os = os, notes = notes, credentialId = credential)
@@ -379,7 +381,35 @@ import io.vesper.vps.ui.components.*
                             onClick = { os = option; showOs = false }) }
                     }
                 }
-                OutlinedTextField(group, { group = it }, label = { Text(tr(R.string.group)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Box {
+                    OutlinedTextField(group, { group = it; showGroups = true }, label = { Text(tr(R.string.group)) }, singleLine = true,
+                        placeholder = { Text(tr(R.string.search_or_create_group)) },
+                        leadingIcon = { Icon(Icons.Outlined.Folder, null) },
+                        trailingIcon = {
+                            Row {
+                                if (group.isNotEmpty()) IconButton(onClick = { group = ""; showGroups = true }) { Icon(Icons.Outlined.Close, tr(R.string.no_group)) }
+                                IconButton(onClick = { showGroups = !showGroups }) { Icon(Icons.Outlined.ExpandMore, tr(R.string.groups)) }
+                            }
+                        }, modifier = Modifier.fillMaxWidth())
+                    DropdownMenu(showGroups, { showGroups = false }, Modifier.fillMaxWidth(.92f).heightIn(max = 320.dp)) {
+                        DropdownMenuItem(text = { Text(tr(R.string.no_group)) },
+                            leadingIcon = { Icon(Icons.Outlined.FolderOff, null) },
+                            trailingIcon = { if (group.isBlank()) Icon(Icons.Outlined.Check, null) },
+                            onClick = { group = ""; showGroups = false })
+                        matchingGroups.forEach { name ->
+                            DropdownMenuItem(text = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                leadingIcon = { Icon(Icons.Outlined.Folder, null) },
+                                trailingIcon = { if (group.trim().equals(name, true)) Icon(Icons.Outlined.Check, null) },
+                                onClick = { group = name; showGroups = false })
+                        }
+                        if (GroupPicker.canCreate(availableGroups, group)) DropdownMenuItem(
+                            text = { Text(tr(R.string.new_group) + ": " + group.trim(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            leadingIcon = { Icon(Icons.Outlined.Add, null) },
+                            onClick = { group = group.trim(); showGroups = false })
+                        if (matchingGroups.isEmpty() && group.isBlank()) DropdownMenuItem(
+                            text = { Text(tr(R.string.no_items)) }, onClick = { showGroups = false })
+                    }
+                }
                 Box {
                     OutlinedButton(onClick = { showCred = true }, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Outlined.Key, null); Spacer(Modifier.width(8.dp)); Text(vault.credentials.firstOrNull { it.id == credential }?.name ?: tr(R.string.none), Modifier.weight(1f))

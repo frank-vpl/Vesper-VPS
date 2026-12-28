@@ -2,6 +2,11 @@
 
 All notable changes to Vesper VPS are documented here.
 
+## [0.6.1] - 2026-12-28
+
+- Tapping a group in Toolkit now opens Fleet filtered to that group.
+- Add/edit host has a searchable group picker: choose an existing group, create a new one by typing its name, or clear it to leave the host without a group.
+
 ## [0.6.0] - 2026-12-28
 
 - Rename remote files and folders from the SFTP long-press menu. The dialog is prefilled with the current name, rejects blank names and path separators, and never overwrites an existing file or folder.

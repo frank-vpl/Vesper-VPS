@@ -245,4 +245,6 @@
     <string name="day_short">д</string>
     <string name="kernel">Ядро</string>
     <string name="architecture">Архитектура</string>
+    <string name="search_or_create_group">Найти или создать группу</string>
+    <string name="no_group">Без группы</string>
 </resources>

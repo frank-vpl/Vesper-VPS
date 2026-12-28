@@ -245,4 +245,6 @@
     <string name="day_short">j</string>
     <string name="kernel">Noyau</string>
     <string name="architecture">Architecture</string>
+    <string name="search_or_create_group">Rechercher ou créer un groupe</string>
+    <string name="no_group">Aucun groupe</string>
 </resources>

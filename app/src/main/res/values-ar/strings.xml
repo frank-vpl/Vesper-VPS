@@ -245,4 +245,6 @@
     <string name="day_short">يوم</string>
     <string name="kernel">النواة</string>
     <string name="architecture">المعمارية</string>
+    <string name="search_or_create_group">ابحث عن مجموعة أو أنشئها</string>
+    <string name="no_group">بدون مجموعة</string>
 </resources>

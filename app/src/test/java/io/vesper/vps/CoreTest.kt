@@ -13,6 +13,15 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 
 class CoreTest {
+    @Test fun groupPickerSearchCreateAndPreserveCurrent() {
+        val groups = GroupPicker.available(listOf("VIP", "Production"), listOf("vip", "Staging"), "Archive")
+        assertEquals(listOf("Archive", "Production", "Staging", "VIP"), groups)
+        assertEquals(listOf("Production"), GroupPicker.matching(groups, "prod"))
+        assertEquals(groups, GroupPicker.matching(groups, "  "))
+        assertTrue(GroupPicker.canCreate(groups, "New team"))
+        assertFalse(GroupPicker.canCreate(groups, " vip "))
+        assertFalse(GroupPicker.canCreate(groups, "  "))
+    }
     @Test fun metricsRegressionSuite() { MetricsChecks.verify() }
     @Test fun terminalRegressionSuite() { TerminalChecks.main(emptyArray()) }
     @Test fun commandPreferenceMigration() {

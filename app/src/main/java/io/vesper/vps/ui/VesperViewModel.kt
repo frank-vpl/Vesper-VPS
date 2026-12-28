@@ -26,7 +26,12 @@ class VesperViewModel(application: Application) : AndroidViewModel(application) 
     fun report(message: Int) { _notice.tryEmit(message) }
 
     fun saveHost(host: Host, password: String? = null, clearPassword: Boolean = false) =
-        write { v -> HostPassword.apply(v, host, password, clearPassword) }
+        write { v ->
+            val saved = HostPassword.apply(v, host, password, clearPassword)
+            val name = host.group.trim()
+            if (name.isEmpty() || saved.groups.any { it.equals(name, true) }) saved
+            else saved.copy(groups = (saved.groups + name).distinct().sorted())
+        }
     fun deleteHost(id: String) = write { v -> v.copy(hosts = v.hosts.filterNot { it.id == id }) }
     fun favorite(host: Host) = write { v -> v.copy(hosts = v.hosts.map { if (it.id == host.id) it.copy(favorite = !it.favorite) else it }) }
     fun saveCredential(credential: Credential) = write { v ->

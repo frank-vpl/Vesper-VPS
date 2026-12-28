@@ -245,4 +245,6 @@
     <string name="day_short">g</string>
     <string name="kernel">Çekirdek</string>
     <string name="architecture">Mimari</string>
+    <string name="search_or_create_group">Grup ara veya oluştur</string>
+    <string name="no_group">Grup yok</string>
 </resources>

@@ -32,7 +32,7 @@
 
 ## Highlights
 
-- **Fleet first** — hosts with search, favorites, groups, notes, OS badges and quick SSH endpoint parsing
+- **Fleet first** — hosts with search, favorites, tappable groups, a searchable group picker in add/edit host, notes, OS badges and quick SSH endpoint parsing
 - **Real SSH sessions** — multiple sessions, password and key authentication, strict host-key verification with first-use fingerprint confirmation
 - **Terminal + SFTP** — PTY terminal with special keys and snippets, plus SFTP browsing, upload and download
 - **Encrypted vault** — device-encrypted credentials, RSA-3072 key generation and passphrase-protected encrypted backups

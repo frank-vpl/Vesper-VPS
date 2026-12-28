@@ -41,6 +41,7 @@ private enum class Destination(val title: Int, val icon: androidx.compose.ui.gra
     val context = LocalContext.current
     var route by rememberSaveable { mutableStateOf(Destination.FLEET) }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+    var fleetGroup by rememberSaveable { mutableStateOf("") }
     var connecting by remember { mutableStateOf<Host?>(null) }
     val snackbar = remember { SnackbarHostState() }
     val active = sessions.any { it.state !in setOf(ConnectionState.ERROR, ConnectionState.CLOSED) }
@@ -116,7 +117,7 @@ private enum class Destination(val title: Int, val icon: androidx.compose.ui.gra
                     Box(Modifier.weight(1f).fillMaxHeight()) {
                         navigationState.SaveableStateProvider(route.name) {
                             when (route) {
-                                Destination.FLEET -> FleetScreen(vault, sessions, model, resume = { id ->
+                                Destination.FLEET -> FleetScreen(vault, sessions, model, fleetGroup, { fleetGroup = it }, resume = { id ->
                                     selectedId = id
                                     route = Destination.SESSIONS
                                 }) { host ->
@@ -131,7 +132,7 @@ private enum class Destination(val title: Int, val icon: androidx.compose.ui.gra
                                         val saved = vault.credentials.firstOrNull { it.id == host.credentialId }
                                         if (saved != null) model.connect(host, saved)?.let { selectedId = it } else connecting = host
                                     })
-                                Destination.TOOLKIT -> ToolkitScreen(vault, model)
+                                Destination.TOOLKIT -> ToolkitScreen(vault, model) { name -> fleetGroup = name; route = Destination.FLEET }
                                 Destination.SETTINGS -> SettingsScreen(vault.preferences, model, working)
                             }
                         }

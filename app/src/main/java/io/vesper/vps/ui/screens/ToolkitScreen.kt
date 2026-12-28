@@ -28,7 +28,7 @@ import io.vesper.vps.ui.components.*
 import java.text.DateFormat
 import java.util.Date
 
-@Composable fun ToolkitScreen(vault: Vault, model: VesperViewModel) {
+@Composable fun ToolkitScreen(vault: Vault, model: VesperViewModel, onOpenGroup: (String) -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var credential by remember { mutableStateOf<Credential?>(null) }
     var snippet by remember { mutableStateOf<Snippet?>(null) }
@@ -76,8 +76,9 @@ import java.util.Date
                 2 -> {
                     item { Button(onClick = { group = true }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Outlined.Add, null); Spacer(Modifier.width(6.dp)); Text(tr(R.string.new_group)) } }
                     items(groups, key = { it }) { name ->
-                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                        Card(onClick = { onOpenGroup(name) }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
                             ListLine(Icons.Outlined.Folder, name, (counts[name] ?: 0).toString() + " • " + tr(R.string.all_hosts)) {
+                                Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                 IconButton(onClick = { confirmation = { model.removeGroup(name) }; isForget = false }) { Icon(Icons.Outlined.DeleteOutline, tr(R.string.delete)) }
                             }
                         }

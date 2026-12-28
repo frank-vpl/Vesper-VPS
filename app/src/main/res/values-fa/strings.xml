@@ -245,4 +245,6 @@
     <string name="day_short">روز</string>
     <string name="kernel">هسته</string>
     <string name="architecture">معماری</string>
+    <string name="search_or_create_group">گروه را جست‌وجو یا بسازید</string>
+    <string name="no_group">بدون گروه</string>
 </resources>
