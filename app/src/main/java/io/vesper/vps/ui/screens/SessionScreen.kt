@@ -127,6 +127,9 @@ import kotlinx.coroutines.launch
     var showKeys by rememberSaveable(session.id) { mutableStateOf(true) }
     var showHistory by remember { mutableStateOf(false) }
     var showThemes by remember { mutableStateOf(false) }
+    var ctrl by remember(session.id) { mutableStateOf(false) }
+    var alt by remember(session.id) { mutableStateOf(false) }
+    var shift by remember(session.id) { mutableStateOf(false) }
     var editingSnippet by remember { mutableStateOf<Snippet?>(null) }
     var deletingSnippet by remember { mutableStateOf<Snippet?>(null) }
     val history = remember(session.id) { mutableStateListOf<String>() }
@@ -212,10 +215,19 @@ import kotlinx.coroutines.launch
                 }
             }
         }
-        if (showKeys) TerminalKeyboard(theme, connected) { model.send(session.id, it) }
+        if (showKeys) TerminalKeyboard(theme, connected, ctrl, alt, shift,
+            { c, a, sh -> ctrl = c; alt = a; shift = sh }) { model.send(session.id, it) }
         Row(Modifier.fillMaxWidth().padding(bottom = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Ltr {
-                OutlinedTextField(input, { input = it }, modifier = Modifier.weight(1f), enabled = connected, singleLine = true,
+                OutlinedTextField(input, { value ->
+                        // Sticky Ctrl/Alt also applies to the system keyboard: Ctrl+I sends HT (0x09),
+                        // Ctrl+K sends VT (0x0B), and every Ctrl+A-Z maps to its control code.
+                        val added = value.removePrefix(input)
+                        if ((ctrl || alt) && added.length == 1 && value.length == input.length + 1) {
+                            model.send(session.id, TerminalKeys.sequence(added, ctrl, alt, shift))
+                            ctrl = false; alt = false; shift = false
+                        } else input = value
+                    }, modifier = Modifier.weight(1f), enabled = connected, singleLine = true,
                     placeholder = { Text(tr(if (secretInput) R.string.password else R.string.command)) },
                     visualTransformation = if (secretInput) PasswordVisualTransformation() else VisualTransformation.None,
                     trailingIcon = { IconButton(onClick = { secretInput = !secretInput }) {

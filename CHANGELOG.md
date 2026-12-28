@@ -6,7 +6,7 @@ All notable changes to Vesper VPS are documented here.
 
 ### Added
 - Termius/Termox-inspired terminal: polished session tabs and toolbar, 43 dark/light terminal themes with live preview cards and persisted selection.
-- Complete extra keyboard with F1-F12, navigation keys, sticky Ctrl/Alt/Shift, all Ctrl-letter combinations and symbols.
+- Complete extra keyboard with F1-F12, navigation keys, sticky Ctrl/Alt/Shift, all Ctrl-letter combinations (including direct ^I/^K and sticky Ctrl with the system keyboard) and symbols.
 - Snippets can be created, edited and deleted from the terminal panel and Toolkit, with clear Insert and Run choices; multiline commands are preserved.
 - Optional saved password in create/edit host, stored only inside the Android Keystore-encrypted vault, with show/hide and removal; saved credentials connect directly. Default username is now `root`.
 - SFTP upload queue and download progress with percent, transferred/total sizes, speed and ETA, plus cancel that removes the partial file.

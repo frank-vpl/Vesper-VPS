@@ -16,24 +16,22 @@ import io.vesper.vps.domain.TerminalKeys
 import io.vesper.vps.domain.TerminalPalette
 
 /** Termius-style extra keyboard: sticky modifiers plus every navigation, function, control and symbol key. */
-@Composable fun TerminalKeyboard(theme: TerminalPalette, enabled: Boolean, onKey: (String) -> Unit) {
-    var ctrl by remember { mutableStateOf(false) }
-    var alt by remember { mutableStateOf(false) }
-    var shift by remember { mutableStateOf(false) }
+@Composable fun TerminalKeyboard(theme: TerminalPalette, enabled: Boolean, ctrl: Boolean, alt: Boolean, shift: Boolean,
+    onModifiers: (Boolean, Boolean, Boolean) -> Unit, onKey: (String) -> Unit) {
     val bg = Color(theme.surface)
     val fg = Color(theme.foreground)
     val accent = Color(theme.accent)
     fun send(label: String) {
         onKey(TerminalKeys.sequence(label, ctrl, alt, shift))
-        ctrl = false; alt = false; shift = false
+        onModifiers(false, false, false)
     }
     @Composable fun Key(label: String, modifier: Modifier = Modifier, wide: Boolean = false) {
         val active = (label == "Ctrl" && ctrl) || (label == "Alt" && alt) || (label == "Shift" && shift)
         Button(onClick = {
             when (label) {
-                "Ctrl" -> ctrl = !ctrl
-                "Alt" -> alt = !alt
-                "Shift" -> shift = !shift
+                "Ctrl" -> onModifiers(!ctrl, alt, shift)
+                "Alt" -> onModifiers(ctrl, !alt, shift)
+                "Shift" -> onModifiers(ctrl, alt, !shift)
                 else -> send(label)
             }
         }, enabled = enabled, modifier = modifier.height(42.dp).widthIn(min = if (wide) 58.dp else 44.dp),
