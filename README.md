@@ -24,10 +24,10 @@
 
 ---
 
-- **New in 0.5.0 — reading and copying** — tap the book icon to scroll without typing. Long-press the terminal to select text and drag the handles across lines. Use the pencil to return to Edit mode.
-- **Server status** — open Metrics from the session menu for the detected Linux distribution, CPU details, memory, disk, swap and network counters.
-- **New in 0.4.0** — resume a session from Fleet, insert a snippet from the terminal and tap a suggestion to complete a previous command. Disable suggestions in **Settings → Terminal → Command autocomplete**. A normal shell exit closes the session even with automatic reconnection enabled. See the [changes](CHANGELOG.md) and [validation record](docs/VALIDATION.md).
-- **New in 0.3.0** — a full-screen terminal with direct input, session switcher, two extended keyboard layouts, output search, paste review and pinch zoom, backed by a bounded VT screen with ANSI colors, alternate-screen handling, application cursor keys and resize support. Fleet, searchable Toolkit, SFTP breadcrumbs and folder search, live appearance preview and all eight locales were refreshed. See the [terminal guide](docs/Terminal.md).
+- **Reading and copying** — tap the book icon to scroll without typing, search or select all output, and jump to the top or bottom. Long-press the terminal to select text and drag the handles across lines; soft-wrapped lines copy as one command. Use the pencil to return to Edit mode.
+- **Server status** — open Metrics from the session menu for the Linux distribution, kernel, architecture, uptime, CPU topology and activity, load, available memory, swap, root disk and network counters in one on-demand request.
+- **Sessions, snippets and command completion** — resume a session from Fleet with one tap, filter and search hosts, use quick connect, and insert or run searchable snippets from Toolkit or below the terminal. Tap a suggestion to complete a previous command from that server's history, or disable suggestions in **Settings → Terminal → Command autocomplete**. A normal shell exit closes the session, while a lost connection can still retry.
+- **Full-screen terminal** — direct input, session switcher, two extended keyboard layouts, output search, paste review and pinch zoom, backed by a bounded VT screen with ANSI colors, alternate-screen handling, application cursor keys and resize support. See the [terminal guide](docs/Terminal.md).
 - **Hide-IP by default** — host/session lists mask addresses (for example `*****.89`) with an eye toggle; edit forms and connections keep the real address.
 
 ## Highlights
@@ -39,7 +39,7 @@
 - **No account, no ads, no analytics, no cloud** — your servers and secrets stay on your device
 - **8 languages** — English, Persian and Arabic with RTL, Simplified Chinese, Russian, Turkish, German and French
 
-- **New in 0.2.0** — 43 terminal themes with live previews, a complete extra keyboard (F1–F12, sticky Ctrl/Alt/Shift, symbols), editable snippets with Insert/Run, saved host passwords in the encrypted vault with `root` as the default username, and SFTP upload/download progress with percent, sizes, speed, ETA and cancel; long-press a remote file or folder to copy, move or delete it
+- **Themes, keyboard, saved passwords and SFTP** — 43 terminal themes with live previews, a complete extra keyboard (F1–F12, sticky Ctrl/Alt/Shift, symbols), editable snippets with Insert/Run, saved host passwords in the encrypted vault with `root` as the default username, and SFTP upload/download progress with percent, sizes, speed, ETA and cancel; long-press a remote file or folder to copy, move or delete it
 
 ## Screenshots
 
@@ -117,9 +117,9 @@ Get the latest signed APK from [GitHub Releases](https://github.com/frank-vpl/Ve
 2. **Add a credential** in Toolkit → Credentials, or use a temporary password/key, then add your host in Fleet.
 3. **Connect and verify** — on first connection, independently check the displayed SHA-256 host fingerprint against your server or provider before accepting it.
 
-## Release status
+## Project status
 
-Version 0.5.0 is the current public development release. Its terminal engine passed standalone JVM checks and CI build/test/lint; full xterm compatibility is not guaranteed, so advanced curses/TUI programs may still need work. Test with non-critical servers first and report issues with your Android version and device model.
+Vesper VPS is under active public development. Its terminal engine is checked with standalone JVM tests and CI build/test/lint; full xterm compatibility is not guaranteed, so advanced curses/TUI programs may still need work. Test with non-critical servers first and report issues with your Android version and device model.
 
 ## Build from source
 
@@ -144,4 +144,4 @@ CI builds, tests, signs and publishes releases through GitHub Actions — see `.
 
 ## License
 
-Vesper VPS is free software licensed under the [GNU General Public License v3.0](LICENSE). Third-party components and their licenses are listed in [licenses/README.md](licenses/README.md). See [CHANGELOG.md](CHANGELOG.md) for what changed in every version.
+Vesper VPS is free software licensed under the [GNU General Public License v3.0](LICENSE). Third-party components and their licenses are listed in [licenses/README.md](licenses/README.md).
