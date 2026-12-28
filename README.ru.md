@@ -38,18 +38,30 @@
 - **Новое в 0.3.0** — полноэкранный терминал с прямым вводом, переключателем сессий, двумя раскладками дополнительной клавиатуры, поиском по выводу, проверкой вставки и масштабом щипком; ограниченный VT-экран с ANSI-цветами, альтернативным экраном, прикладными клавишами курсора и изменением размера. Обновлены Fleet, Toolkit с поиском, хлебные крошки и поиск папок в SFTP, живое превью оформления и все восемь языков.
 - **Новое в 0.2.0** — 43 темы терминала с живым предпросмотром, полная дополнительная клавиатура (F1–F12, липкие Ctrl/Alt/Shift и символы), редактируемые сниппеты с вставкой/запуском, сохранённые пароли хостов в зашифрованном хранилище с именем пользователя `root` по умолчанию, а также прогресс загрузки/скачивания SFTP с процентами, размерами, скоростью, оставшимся временем и отменой; долгое нажатие на удалённый файл или папку открывает копирование, перемещение и удаление
 
-## Дизайн-концепты
+## Скриншоты
 
 <div align="center">
 
-<img src="docs/screenshots/fleet.jpg" width="24%" alt="Vesper VPS Fleet concept" />
-<img src="docs/screenshots/terminal.jpg" width="24%" alt="Vesper VPS Terminal concept" />
-<img src="docs/screenshots/sftp.jpg" width="24%" alt="Vesper VPS SFTP concept" />
-<img src="docs/screenshots/settings.jpg" width="24%" alt="Vesper VPS Settings concept" />
+<img src="docs/screenshots/fleet-dark.jpg" width="19%" alt="Список серверов в тёмной теме" />
+<img src="docs/screenshots/terminal.jpg" width="19%" alt="Терминал с neofetch" />
+<img src="docs/screenshots/keyboard.jpg" width="19%" alt="Дополнительная клавиатура с F1-F12" />
+<img src="docs/screenshots/metrics.jpg" width="19%" alt="Метрики сервера" />
+<img src="docs/screenshots/files.jpg" width="19%" alt="Файловый браузер SFTP" />
+
+<img src="docs/screenshots/sessions-dark.jpg" width="19%" alt="Инструменты сессии в тёмной теме" />
+<img src="docs/screenshots/themes.jpg" width="19%" alt="Выбор темы терминала" />
+<img src="docs/screenshots/terminal-light.jpg" width="19%" alt="Терминал в светлой теме" />
+<img src="docs/screenshots/terminal-dracula.jpg" width="19%" alt="Терминал в теме Dracula" />
+<img src="docs/screenshots/snippets.jpg" width="19%" alt="Сниппеты в Toolkit" />
+
+<img src="docs/screenshots/credentials.jpg" width="19%" alt="Зашифрованные учётные данные" />
+<img src="docs/screenshots/settings.jpg" width="19%" alt="Безопасность, скрытие IP и резервная копия" />
+<img src="docs/screenshots/fleet-light.jpg" width="19%" alt="Список серверов в светлой теме" />
+<img src="docs/screenshots/sessions-light.jpg" width="19%" alt="Инструменты сессии в светлой теме" />
 
 </div>
 
-> Это дизайн-концепты из бренд-пака, а не скриншоты работающего APK.
+> Настоящие скриншоты Android-приложения. Адреса серверов и имена хостов размыты для конфиденциальности.
 
 ## Обзор
 

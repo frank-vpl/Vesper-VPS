@@ -38,18 +38,30 @@
 - **تازه در 0.3.0** — ترمینال تمام‌صفحه با ورودی مستقیم، جابه‌جایی بین نشست‌ها، دو چیدمان کیبورد اضافه، جست‌وجو در خروجی، بررسی متن چسبانده‌شده و زوم با دو انگشت؛ با صفحه VT محدود، رنگ‌های ANSI، صفحه جایگزین، کلیدهای جهت برنامه و تغییر اندازه. Fleet، Toolkit قابل جست‌وجو، مسیر و جست‌وجوی پوشه در SFTP، پیش‌نمایش زنده ظاهر و هر 8 زبان به‌روز شدند.
 - **تازه در 0.2.0** — 43 تم ترمینال با پیش‌نمایش زنده، کیبورد اضافه کامل (F1 تا F12، Ctrl/Alt/Shift چسبان و نمادها)، اسنیپت‌های قابل ویرایش با Insert/Run، رمز ذخیره‌شده سرور داخل vault رمزنگاری‌شده با نام کاربری پیش‌فرض `root`، و پیشرفت آپلود/دانلود SFTP با درصد، حجم، سرعت، زمان باقی‌مانده و لغو؛ با نگه‌داشتن فایل یا پوشه راه دور می‌توان آن را کپی، منتقل یا حذف کرد
 
-## طرح‌های مفهومی
+## اسکرین‌شات‌ها
 
 <div align="center">
 
-<img src="docs/screenshots/fleet.jpg" width="24%" alt="Vesper VPS Fleet concept" />
-<img src="docs/screenshots/terminal.jpg" width="24%" alt="Vesper VPS Terminal concept" />
-<img src="docs/screenshots/sftp.jpg" width="24%" alt="Vesper VPS SFTP concept" />
-<img src="docs/screenshots/settings.jpg" width="24%" alt="Vesper VPS Settings concept" />
+<img src="docs/screenshots/fleet-dark.jpg" width="19%" alt="ناوگان در حالت تیره" />
+<img src="docs/screenshots/terminal.jpg" width="19%" alt="ترمینال با neofetch" />
+<img src="docs/screenshots/keyboard.jpg" width="19%" alt="کیبورد اضافه با F1 تا F12" />
+<img src="docs/screenshots/metrics.jpg" width="19%" alt="متریک‌های سرور" />
+<img src="docs/screenshots/files.jpg" width="19%" alt="مرورگر فایل SFTP" />
+
+<img src="docs/screenshots/sessions-dark.jpg" width="19%" alt="ابزار نشست در حالت تیره" />
+<img src="docs/screenshots/themes.jpg" width="19%" alt="انتخابگر تم ترمینال" />
+<img src="docs/screenshots/terminal-light.jpg" width="19%" alt="ترمینال با تم روشن" />
+<img src="docs/screenshots/terminal-dracula.jpg" width="19%" alt="ترمینال با تم Dracula" />
+<img src="docs/screenshots/snippets.jpg" width="19%" alt="اسنیپت‌ها در Toolkit" />
+
+<img src="docs/screenshots/credentials.jpg" width="19%" alt="اطلاعات ورود رمزنگاری‌شده" />
+<img src="docs/screenshots/settings.jpg" width="19%" alt="تنظیمات امنیت، پنهان‌کردن IP و پشتیبان" />
+<img src="docs/screenshots/fleet-light.jpg" width="19%" alt="ناوگان در حالت روشن" />
+<img src="docs/screenshots/sessions-light.jpg" width="19%" alt="ابزار نشست در حالت روشن" />
 
 </div>
 
-> این‌ها رندرهای مفهومی برندپک هستند، نه اسکرین‌شات از APK در حال اجرا.
+> اسکرین‌شات‌های واقعی از اپ اندروید. نشانی سرورها و نام میزبان‌ها برای حریم خصوصی تار شده‌اند.
 
 ## معرفی
 

@@ -38,18 +38,30 @@
 - **0.3.0 新增** — 全屏终端：直接输入、会话切换、两种扩展键盘布局、输出搜索、粘贴审查和双指缩放；有界 VT 屏幕支持 ANSI 颜色、备用屏幕、应用光标键和尺寸调整。Fleet、可搜索 Toolkit、SFTP 面包屑与文件夹搜索、实时外观预览和八种语言均已刷新。
 - **0.2.0 新增** — 43 个带实时预览的终端主题、完整扩展键盘（F1–F12、粘滞 Ctrl/Alt/Shift 与符号）、可编辑且支持插入/运行的代码片段、保存在加密保险库中的主机密码（默认用户名 `root`），以及带百分比、大小、速度、预计时间和取消功能的 SFTP 上传/下载进度；长按远程文件或文件夹即可复制、移动或删除
 
-## 设计概念图
+## 屏幕截图
 
 <div align="center">
 
-<img src="docs/screenshots/fleet.jpg" width="24%" alt="Vesper VPS Fleet concept" />
-<img src="docs/screenshots/terminal.jpg" width="24%" alt="Vesper VPS Terminal concept" />
-<img src="docs/screenshots/sftp.jpg" width="24%" alt="Vesper VPS SFTP concept" />
-<img src="docs/screenshots/settings.jpg" width="24%" alt="Vesper VPS Settings concept" />
+<img src="docs/screenshots/fleet-dark.jpg" width="19%" alt="深色模式下的服务器列表" />
+<img src="docs/screenshots/terminal.jpg" width="19%" alt="运行 neofetch 的终端" />
+<img src="docs/screenshots/keyboard.jpg" width="19%" alt="带 F1-F12 的附加键盘" />
+<img src="docs/screenshots/metrics.jpg" width="19%" alt="服务器指标" />
+<img src="docs/screenshots/files.jpg" width="19%" alt="SFTP 文件浏览器" />
+
+<img src="docs/screenshots/sessions-dark.jpg" width="19%" alt="深色模式下的会话工具" />
+<img src="docs/screenshots/themes.jpg" width="19%" alt="终端主题选择器" />
+<img src="docs/screenshots/terminal-light.jpg" width="19%" alt="浅色主题终端" />
+<img src="docs/screenshots/terminal-dracula.jpg" width="19%" alt="Dracula 主题终端" />
+<img src="docs/screenshots/snippets.jpg" width="19%" alt="Toolkit 中的代码片段" />
+
+<img src="docs/screenshots/credentials.jpg" width="19%" alt="加密凭据" />
+<img src="docs/screenshots/settings.jpg" width="19%" alt="安全、隐藏 IP 与备份设置" />
+<img src="docs/screenshots/fleet-light.jpg" width="19%" alt="浅色模式下的服务器列表" />
+<img src="docs/screenshots/sessions-light.jpg" width="19%" alt="浅色模式下的会话工具" />
 
 </div>
 
-> 这些是品牌包中的设计概念渲染图，并非运行中 APK 的截图。
+> 来自 Android 应用的真实截图。服务器地址和主机名已为隐私做模糊处理。
 
 ## 概览
 

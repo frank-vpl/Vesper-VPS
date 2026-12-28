@@ -41,18 +41,30 @@
 
 - **New in 0.2.0** — 43 terminal themes with live previews, a complete extra keyboard (F1–F12, sticky Ctrl/Alt/Shift, symbols), editable snippets with Insert/Run, saved host passwords in the encrypted vault with `root` as the default username, and SFTP upload/download progress with percent, sizes, speed, ETA and cancel; long-press a remote file or folder to copy, move or delete it
 
-## Design concepts
+## Screenshots
 
 <div align="center">
 
-<img src="docs/screenshots/fleet.jpg" width="24%" alt="Vesper VPS Fleet concept" />
-<img src="docs/screenshots/terminal.jpg" width="24%" alt="Vesper VPS Terminal concept" />
-<img src="docs/screenshots/sftp.jpg" width="24%" alt="Vesper VPS SFTP concept" />
-<img src="docs/screenshots/settings.jpg" width="24%" alt="Vesper VPS Settings concept" />
+<img src="docs/screenshots/fleet-dark.jpg" width="19%" alt="Fleet in dark mode" />
+<img src="docs/screenshots/terminal.jpg" width="19%" alt="Terminal with neofetch" />
+<img src="docs/screenshots/keyboard.jpg" width="19%" alt="Extra keyboard with F1-F12" />
+<img src="docs/screenshots/metrics.jpg" width="19%" alt="Server metrics" />
+<img src="docs/screenshots/files.jpg" width="19%" alt="SFTP file browser" />
+
+<img src="docs/screenshots/sessions-dark.jpg" width="19%" alt="Session tools in dark mode" />
+<img src="docs/screenshots/themes.jpg" width="19%" alt="Terminal theme picker" />
+<img src="docs/screenshots/terminal-light.jpg" width="19%" alt="Terminal in light theme" />
+<img src="docs/screenshots/terminal-dracula.jpg" width="19%" alt="Terminal in Dracula theme" />
+<img src="docs/screenshots/snippets.jpg" width="19%" alt="Snippets in Toolkit" />
+
+<img src="docs/screenshots/credentials.jpg" width="19%" alt="Encrypted credentials" />
+<img src="docs/screenshots/settings.jpg" width="19%" alt="Security, hide IP and backup settings" />
+<img src="docs/screenshots/fleet-light.jpg" width="19%" alt="Fleet in light mode" />
+<img src="docs/screenshots/sessions-light.jpg" width="19%" alt="Session tools in light mode" />
 
 </div>
 
-> These are design concept renders from the brand pack, not screenshots from a running APK.
+> Real screenshots from the Android app. Server addresses and hostnames are blurred for privacy.
 
 ## Overview
 
