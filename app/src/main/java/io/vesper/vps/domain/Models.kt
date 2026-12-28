@@ -34,7 +34,11 @@ data class Host(
     val lastUsed: Long = 0
 ) {
     val endpoint: String get() = "${address.lowercase()}:$port"
-    val displayAddress: String get() = "$user@${if (':' in address) "[$address]" else address}:$port"
+    val displayAddress: String get() = displayAddress(false)
+    fun displayAddress(hideIp: Boolean): String {
+        val shown = if (hideIp) AddressMask.mask(address) else if (':' in address) "[$address]" else address
+        return "$user@$shown:$port"
+    }
     fun valid() = id.isNotBlank() && name.isNotBlank() && address.isNotBlank() &&
         address.none { it.isWhitespace() || it == '/' || it == '@' || it.isISOControl() } &&
         user.isNotBlank() && user.none { it.isWhitespace() || it.isISOControl() } && port in 1..65535
@@ -58,7 +62,8 @@ data class Preferences(
     val lowPower: Boolean = false,
     val secureScreen: Boolean = true,
     val fontSize: Int = 13,
-    val palette: TerminalPalette = TerminalPalette.VESPER_DARK
+    val palette: TerminalPalette = TerminalPalette.VESPER_DARK,
+    val hideIp: Boolean = true
 )
 data class Vault(
     val hosts: List<Host> = emptyList(),

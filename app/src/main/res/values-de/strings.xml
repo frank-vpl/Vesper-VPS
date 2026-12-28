@@ -191,4 +191,6 @@
     <string name="destination_exists">Ziel existiert bereits. Wählen Sie einen anderen Pfad.</string>
     <string name="file_actions">Dateiaktionen</string>
     <string name="run_snippet">Ausführen</string>
+    <string name="hide_ip">IP-Adressen ausblenden</string>
+    <string name="hide_ip_detail">IPs in Listen maskieren, zum Beispiel *****.89. Bearbeitungsformulare und Verbindungen nutzen die echte Adresse.</string>
 </resources>

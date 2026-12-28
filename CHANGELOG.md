@@ -10,6 +10,7 @@ All notable changes to Vesper VPS are documented here.
 - Snippets can be created, edited and deleted from the terminal panel and Toolkit, with clear Insert and Run choices; multiline commands are preserved.
 - Optional saved password in create/edit host, stored only inside the Android Keystore-encrypted vault, with show/hide and removal; saved credentials connect directly. Default username is now `root`.
 - SFTP upload queue and download progress with percent, transferred/total sizes, speed and ETA, plus cancel that removes the partial file.
+- Hide-IP is on by default in host/session lists (for example `*****.89`), with an eye toggle and Settings switch; edit forms and connections still use the real address.
 - Long-press a remote file or folder for Copy, Move, Delete and Cancel; copy streams on the same server with progress/cancel, move uses SFTP rename, and non-empty folders are not deleted.
 
 ## [0.1.0] - 2026-12-28

@@ -191,4 +191,6 @@
     <string name="destination_exists">La destination existe déjà. Choisissez un autre chemin.</string>
     <string name="file_actions">Actions du fichier</string>
     <string name="run_snippet">Exécuter</string>
+    <string name="hide_ip">Masquer les adresses IP</string>
+    <string name="hide_ip_detail">Masquer les IP dans les listes, par exemple *****.89. Les formulaires et la connexion utilisent la vraie adresse.</string>
 </resources>

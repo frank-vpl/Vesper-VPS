@@ -24,6 +24,8 @@
 
 ---
 
+- **New in 0.2.0:** Hide-IP is on by default in lists (`*****.89`) with an eye toggle; edit forms and connections keep the real address.
+
 ## Highlights
 
 - **Fleet first** — hosts with search, favorites, groups, notes, OS badges and quick SSH endpoint parsing

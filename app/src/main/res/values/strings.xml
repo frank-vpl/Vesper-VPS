@@ -98,4 +98,6 @@
     <string name="destination_exists">Destination already exists. Choose another path.</string>
     <string name="file_actions">File actions</string>
     <string name="run_snippet">Run</string>
+    <string name="hide_ip">Hide IP addresses</string>
+    <string name="hide_ip_detail">Mask IPs in lists, for example *****.89. Edit forms and connections still use the real address.</string>
 </resources>

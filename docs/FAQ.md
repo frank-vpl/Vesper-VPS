@@ -22,3 +22,7 @@ Only inside the Android Keystore-encrypted vault on your device. It is never sto
 ## How do I copy, move or delete a remote file?
 
 Long-press the file or folder in SFTP and choose Copy, Move, Delete or Cancel. Uploads and downloads show progress and can be cancelled.
+
+### Why do lists show `*****.89`?
+
+Hide-IP is on by default for privacy. Tap the eye button on the Servers screen or turn it off in Settings. The edit form and the connection always use the real address.

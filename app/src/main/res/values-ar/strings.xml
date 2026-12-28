@@ -191,4 +191,6 @@
     <string name="destination_exists">الوجهة موجودة بالفعل. اختر مسارًا آخر.</string>
     <string name="file_actions">إجراءات الملف</string>
     <string name="run_snippet">تشغيل</string>
+    <string name="hide_ip">إخفاء عناوين IP</string>
+    <string name="hide_ip_detail">تُخفى عناوين IP في القوائم، مثل *****.89. تستخدم نماذج التحرير والاتصال العنوان الحقيقي.</string>
 </resources>

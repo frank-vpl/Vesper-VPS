@@ -191,4 +191,6 @@
     <string name="destination_exists">Назначение уже существует. Выберите другой путь.</string>
     <string name="file_actions">Действия с файлом</string>
     <string name="run_snippet">Выполнить</string>
+    <string name="hide_ip">Скрывать IP-адреса</string>
+    <string name="hide_ip_detail">Маскировать IP в списках, например *****.89. Формы редактирования и подключение используют настоящий адрес.</string>
 </resources>

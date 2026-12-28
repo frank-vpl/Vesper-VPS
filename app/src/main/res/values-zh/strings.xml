@@ -191,4 +191,6 @@
     <string name="destination_exists">目标已存在。请选择其他路径。</string>
     <string name="file_actions">文件操作</string>
     <string name="run_snippet">运行</string>
+    <string name="hide_ip">隐藏 IP 地址</string>
+    <string name="hide_ip_detail">在列表中遮蔽 IP，例如 *****.89。编辑表单和连接仍使用真实地址。</string>
 </resources>

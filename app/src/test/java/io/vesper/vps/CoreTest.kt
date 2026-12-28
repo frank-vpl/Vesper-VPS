@@ -131,3 +131,16 @@ class Vesper020Test {
         assertEquals(TerminalPalette.VESPER_DARK, TerminalPalette.fromName("UNKNOWN"))
     }
 }
+
+class AddressMaskTest {
+    @Test fun masksIpv4Ipv6AndHostname() {
+        assertEquals("*****.89", AddressMask.mask("203.0.113.89"))
+        assertEquals("****:****:1", AddressMask.mask("2001:db8::1"))
+        assertEquals("*****.example", AddressMask.mask("server.example"))
+        assertEquals("*****.89:22", AddressMask.endpoint("203.0.113.89:22"))
+        assertTrue(Preferences().hideIp)
+        val host = Host(name = "H", address = "203.0.113.89")
+        assertEquals("root@*****.89:22", host.displayAddress(true))
+        assertEquals("root@203.0.113.89:22", host.displayAddress(false))
+    }
+}

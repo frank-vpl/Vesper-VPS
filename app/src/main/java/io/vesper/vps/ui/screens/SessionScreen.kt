@@ -75,7 +75,7 @@ import kotlinx.coroutines.launch
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f)) {
                 Text(session.host.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Ltr { Text(session.host.displayAddress, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                Ltr { Text(session.host.displayAddress(vault.preferences.hideIp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             StatusPill(session.state)
         }
@@ -164,7 +164,7 @@ import kotlinx.coroutines.launch
                     Column(Modifier.weight(1f)) {
                         Text(session.host.name, color = terminalForeground, style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold, maxLines = 1)
-                        Ltr { Text("${session.host.user}@${session.host.address} • ${theme.display}",
+                        Ltr { Text("${session.host.displayAddress(preferences.hideIp)} • ${theme.display}",
                             color = Color(theme.muted), style = MaterialTheme.typography.labelSmall, maxLines = 1) }
                     }
                     IconButton(onClick = { showThemes = true }) { Icon(Icons.Outlined.Palette, tr(R.string.terminal_theme), tint = terminalAccent) }

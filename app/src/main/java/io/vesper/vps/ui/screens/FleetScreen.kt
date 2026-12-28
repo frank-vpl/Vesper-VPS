@@ -53,7 +53,12 @@ import io.vesper.vps.ui.components.*
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 24.dp)) {
                 item {
                     LargeHeading(tr(R.string.your_servers), tr(R.string.manage_servers)) {
-                        FilledIconButton(onClick = { editor = Host() }) { Icon(Icons.Outlined.Add, tr(R.string.new_host)) }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            FilledTonalIconButton(onClick = { model.preferences { it.copy(hideIp = !it.hideIp) } }) {
+                                Icon(if (vault.preferences.hideIp) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, tr(R.string.hide_ip))
+                            }
+                            FilledIconButton(onClick = { editor = Host() }) { Icon(Icons.Outlined.Add, tr(R.string.new_host)) }
+                        }
                     }
                 }
                 item {
@@ -96,7 +101,7 @@ import io.vesper.vps.ui.components.*
                 }
                 items(visible, key = { it.id }) { host ->
                     val state = sessions.lastOrNull { it.host.id == host.id }?.state
-                    HostCard(host, state, selectedId == host.id && wide, vault.credentials.any { it.id == host.credentialId }, { selectedId = host.id }, { onConnect(host) })
+                    HostCard(host, state, selectedId == host.id && wide, vault.credentials.any { it.id == host.credentialId }, vault.preferences.hideIp, { selectedId = host.id }, { onConnect(host) })
                 }
             }
             if (wide) {
@@ -104,7 +109,7 @@ import io.vesper.vps.ui.components.*
                 Column(Modifier.widthIn(min = 290.dp, max = 390.dp).weight(.75f).fillMaxHeight().padding(end = 16.dp, top = 16.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     if (selected == null) EmptyState(Icons.Outlined.Dns, tr(R.string.your_servers), tr(R.string.manage_servers))
-                    else HostDetails(selected, sessions.lastOrNull { it.host.id == selected.id }?.state,
+                    else HostDetails(selected, sessions.lastOrNull { it.host.id == selected.id }?.state, vault.preferences.hideIp,
                         { onConnect(selected) }, { editor = selected }, { remove = selected }, { model.favorite(selected) })
                 }
             }
@@ -112,7 +117,7 @@ import io.vesper.vps.ui.components.*
         if (!wide && selected != null) {
             AlertDialog(onDismissRequest = { selectedId = null }, title = { Text(selected.name) },
                 text = { Column(Modifier.verticalScroll(rememberScrollState())) {
-                    HostDetails(selected, sessions.lastOrNull { it.host.id == selected.id }?.state,
+                    HostDetails(selected, sessions.lastOrNull { it.host.id == selected.id }?.state, vault.preferences.hideIp,
                         { selectedId = null; onConnect(selected) }, { editor = selected; selectedId = null },
                         { remove = selected; selectedId = null }, { model.favorite(selected) })
                 } }, confirmButton = { TextButton(onClick = { selectedId = null }) { Text(tr(R.string.close)) } })
@@ -142,7 +147,7 @@ import io.vesper.vps.ui.components.*
         }
     }
 }
-@Composable private fun HostCard(host: Host, state: ConnectionState?, selected: Boolean, hasCredential: Boolean, detail: () -> Unit, connect: () -> Unit) {
+@Composable private fun HostCard(host: Host, state: ConnectionState?, selected: Boolean, hasCredential: Boolean, hideIp: Boolean, detail: () -> Unit, connect: () -> Unit) {
     OutlinedCard(onClick = detail, modifier = Modifier.fillMaxWidth(), colors = CardDefaults.outlinedCardColors(
         containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer)) {
         Row(Modifier.padding(13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
@@ -152,7 +157,7 @@ import io.vesper.vps.ui.components.*
                     Text(host.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     if (host.favorite) Icon(Icons.Outlined.Star, tr(R.string.favorite), tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(16.dp))
                 }
-                Ltr { Text(host.displayAddress, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                Ltr { Text(host.displayAddress(hideIp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (state != null) StatusPill(state) else Text(host.os.display, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (host.group.isNotBlank()) Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.secondaryContainer) {
@@ -169,7 +174,7 @@ import io.vesper.vps.ui.components.*
         }
     }
 }
-@Composable private fun HostDetails(host: Host, state: ConnectionState?, connect: () -> Unit, edit: () -> Unit, delete: () -> Unit, favorite: () -> Unit) {
+@Composable private fun HostDetails(host: Host, state: ConnectionState?, hideIp: Boolean, connect: () -> Unit, edit: () -> Unit, delete: () -> Unit, favorite: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             OsIcon(host.os, 56.dp)
@@ -179,7 +184,7 @@ import io.vesper.vps.ui.components.*
             }
             IconButton(onClick = favorite) { Icon(if (host.favorite) Icons.Outlined.Star else Icons.Outlined.StarBorder, tr(R.string.favorite)) }
         }
-        Ltr { Text(host.displayAddress, style = MaterialTheme.typography.bodyMedium) }
+        Ltr { Text(host.displayAddress(hideIp), style = MaterialTheme.typography.bodyMedium) }
         state?.let { StatusPill(it) }
         if (host.group.isNotBlank()) Text(host.group, style = MaterialTheme.typography.labelLarge)
         if (host.notes.isNotBlank()) Text(host.notes, style = MaterialTheme.typography.bodyMedium)
@@ -274,7 +279,7 @@ import io.vesper.vps.ui.components.*
     val saved = credentials.firstOrNull { it.id == selected }
     AlertDialog(onDismissRequest = dismiss, title = { Text(host.name) }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Ltr { Text(host.displayAddress) }
+            Ltr { Text(host.displayAddress(hideIp)) }
             Text(tr(R.string.no_credential), style = MaterialTheme.typography.bodySmall)
             if (credentials.isNotEmpty()) Box {
                 OutlinedButton(onClick = { menu = true }, modifier = Modifier.fillMaxWidth()) { Text(saved?.name ?: tr(R.string.choose_credential)); Icon(Icons.Outlined.ExpandMore, null) }
@@ -311,11 +316,11 @@ import io.vesper.vps.ui.components.*
                     SummaryTile(Modifier.weight(1f), 2, "Favorites", Icons.Outlined.StarOutline, false) {}
                 }
                 HostCard(Host(name = "Northstar", address = "northstar.example.invalid", os = Os.UBUNTU, group = "Production", favorite = true),
-                    ConnectionState.CONNECTED, false, true, {}, {})
+                    ConnectionState.CONNECTED, false, true, true, {}, {})
                 HostCard(Host(name = "Harbor", address = "harbor.example.invalid", os = Os.DEBIAN, group = "Staging"),
-                    null, false, false, {}, {})
+                    null, false, false, true, {}, {})
                 HostCard(Host(name = "Orbit", address = "orbit.example.invalid", os = Os.ARCH),
-                    ConnectionState.RECONNECTING, false, false, {}, {})
+                    ConnectionState.RECONNECTING, false, false, true, {}, {})
             }
         }
     }

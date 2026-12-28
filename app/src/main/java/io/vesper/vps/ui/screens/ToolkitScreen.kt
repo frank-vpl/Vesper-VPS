@@ -80,7 +80,7 @@ import java.util.Date
                 3 -> {
                     items(vault.pins, key = { it.endpoint }) { pin ->
                         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-                            ListLine(Icons.Outlined.VerifiedUser, pin.endpoint, pin.fingerprint) {
+                            ListLine(Icons.Outlined.VerifiedUser, if (vault.preferences.hideIp) AddressMask.endpoint(pin.endpoint) else pin.endpoint, pin.fingerprint) {
                                 TextButton(onClick = { confirmation = { model.forget(pin.endpoint) }; isForget = true }) { Text(tr(R.string.forget)) }
                             }
                         }

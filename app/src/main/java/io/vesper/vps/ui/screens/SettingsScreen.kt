@@ -99,6 +99,7 @@ import io.vesper.vps.ui.components.*
         item { SettingSwitch(tr(R.string.low_power), tr(R.string.low_power_detail), p.lowPower) { value -> model.preferences { it.copy(lowPower = value) } } }
         item { SectionHeading(tr(R.string.security)) }
         item { SettingSwitch(tr(R.string.secure_screen), tr(R.string.secure_screen_detail), p.secureScreen) { value -> model.preferences { it.copy(secureScreen = value) } } }
+        item { SettingSwitch(tr(R.string.hide_ip), tr(R.string.hide_ip_detail), p.hideIp) { value -> model.preferences { it.copy(hideIp = value) } } }
         item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {

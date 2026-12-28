@@ -191,4 +191,6 @@
     <string name="destination_exists">مقصد از قبل وجود دارد. مسیر دیگری انتخاب کنید.</string>
     <string name="file_actions">عملیات فایل</string>
     <string name="run_snippet">اجرا</string>
+    <string name="hide_ip">پنهان کردن IPها</string>
+    <string name="hide_ip_detail">IPها در لیست‌ها پوشیده می‌شوند، مثلاً *****.89. فرم ویرایش و اتصال همچنان از آدرس واقعی استفاده می‌کنند.</string>
 </resources>

@@ -191,4 +191,6 @@
     <string name="destination_exists">Hedef zaten var. Başka bir yol seçin.</string>
     <string name="file_actions">Dosya işlemleri</string>
     <string name="run_snippet">Çalıştır</string>
+    <string name="hide_ip">IP adreslerini gizle</string>
+    <string name="hide_ip_detail">Listelerde IP’leri gizle, örneğin *****.89. Düzenleme formları ve bağlantı gerçek adresi kullanır.</string>
 </resources>
