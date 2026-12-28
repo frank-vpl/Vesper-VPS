@@ -17,6 +17,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -84,6 +85,13 @@ private val moreKeys = listOf(
                 }, maxLines = 1, softWrap = false)
         }
     }
+    @Composable fun SnippetsButton() {
+        val label = tr(R.string.snippets)
+        IconButton(onClick = snippets, modifier = Modifier.size(44.dp).semantics { contentDescription = label }) {
+            Text("{}", fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, fontSize = 17.sp,
+                fontWeight = FontWeight.Bold, color = if (expanded) ink else color)
+        }
+    }
     @Composable fun Tool(icon: ImageVector, label: Int, active: Boolean = false, action: () -> Unit) {
         IconButton(onClick = action, modifier = Modifier.size(44.dp).clip(RoundedCornerShape(13.dp))
             .background(if (active) color.copy(alpha = .19f) else Color.Transparent)) {
@@ -96,7 +104,7 @@ private val moreKeys = listOf(
                 verticalAlignment = Alignment.CenterVertically) {
                 Tool(Icons.Outlined.GridView, R.string.extra_keyboard, action = toggle)
                 Tool(Icons.Outlined.MoreHoriz, R.string.menu, action = tools)
-                Tool(Icons.Outlined.Code, R.string.snippets, action = snippets)
+                SnippetsButton()
                 Tool(Icons.Outlined.ContentPaste, R.string.paste, action = paste)
                 shortcuts.forEach { KeyCap(it, Modifier.height(42.dp).widthIn(min = 42.dp).padding(horizontal = 4.dp), true) }
                 Tool(Icons.Outlined.Palette, R.string.terminal_theme, action = themes)
@@ -118,7 +126,7 @@ private val moreKeys = listOf(
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Tool(if (more) Icons.Outlined.GridView else Icons.Outlined.Functions, R.string.more_keys, true) { more = !more }
-                Tool(Icons.Outlined.Code, R.string.snippets, action = snippets)
+                SnippetsButton()
                 Tool(Icons.Outlined.History, R.string.recent, action = history)
                 Tool(Icons.Outlined.Palette, R.string.terminal_theme, action = themes)
                 Tool(Icons.Outlined.MoreHoriz, R.string.menu, action = tools)

@@ -207,4 +207,11 @@
     <string name="exit_fullscreen">Vollbild beenden</string>
     <string name="input_too_long">Mehr als 32.768 Zeichen. Füge einen kleineren Abschnitt ein.</string>
     <string name="output_too_long">Grenze die Suche auf weniger als 200.000 Zeichen ein.</string>
+    <string name="autocomplete">Befehle automatisch ergänzen</string>
+    <string name="autocomplete_detail">Vorschläge aus dem Shell-Verlauf dieses Servers per SFTP und aus zuletzt sichtbaren Befehlen. Sie bleiben im Arbeitsspeicher und werden nie automatisch ausgeführt.</string>
+    <string name="search_snippets">Snippets suchen</string>
+    <string name="resume_session">Sitzung fortsetzen</string>
+    <string name="developer">Entwickler</string>
+    <string name="email">E-Mail</string>
+    <string name="link_unavailable">Keine App kann diesen Link öffnen.</string>
 </resources>

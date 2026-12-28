@@ -1,6 +1,7 @@
 package io.vesper.vps.ssh
 
 import android.content.Context
+import android.os.SystemClock
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import com.jcraft.jsch.*
@@ -30,6 +31,7 @@ class SshManager(context: Context, private val vault: VaultRepository, private v
         @Volatile var approval: CompletableDeferred<Boolean>? = null
         @Volatile var closed = false
         val writeLock = Mutex()
+        val exit = ShellExit()
         val terminal = TerminalFeed(if (lowPower) 600 else 1500)
         val resizeLock = Mutex()
     }
@@ -112,6 +114,7 @@ class SshManager(context: Context, private val vault: VaultRepository, private v
                     val input = shell.inputStream
                     rt.output = shell.outputStream
                     shell.connect(10_000)
+                    rt.exit.reset()
                     buffer.newShell()
                     rt.terminal.invalidate()
                     update(id) { it.copy(state = ConnectionState.CONNECTED, failure = Failure.NONE, attempt = 0) }
@@ -121,13 +124,27 @@ class SshManager(context: Context, private val vault: VaultRepository, private v
                     // terminal conflates refreshes independently of network packet size.
                     val reader = InputStreamReader(input, Charsets.UTF_8)
                     val chars = CharArray(4096)
-                    while (currentCoroutineContext().isActive && !rt.closed) {
-                        val n = reader.read(chars)
-                        if (n < 0) break
-                        if (n > 0) rt.terminal.append(String(chars, 0, n))
+                    var streamEnded = false
+                    try {
+                        while (currentCoroutineContext().isActive && !rt.closed) {
+                            val n = reader.read(chars)
+                            if (n < 0) { streamEnded = true; break }
+                            if (n > 0) rt.terminal.append(String(chars, 0, n))
+                        }
+                    } catch (_: java.io.IOException) {
+                        // A closed channel may wake a piped reader with an exception.
                     }
-                    if (rt.closed || (shell.isClosed && shell.exitStatus >= 0)) {
-                        update(id) { it.copy(state = ConnectionState.CLOSED, failure = Failure.CLOSED) }
+                    rt.output = null
+                    if (rt.closed) break
+                    // EOF may precede the exit-status packet. JSch also tears down channels
+                    // just before flipping Session.isConnected on a transport failure.
+                    if (shell.exitStatus == -1) delay(350)
+                    if (rt.exit.finished(shell.exitStatus, session.isConnected,
+                            streamEnded || shell.isEOF || shell.isClosed, SystemClock.elapsedRealtime())) {
+                        rt.closed = true
+                        runtime.remove(id, rt)
+                        _sessions.update { sessions -> sessions.filterNot { it.id == id } }
+                        record(host, "DISCONNECTED")
                         break
                     }
                 } catch (e: CancellationException) {
@@ -209,7 +226,7 @@ class SshManager(context: Context, private val vault: VaultRepository, private v
         terminal(id)?.apply { buffer.clear(); invalidate() }
     }
 
-    suspend fun send(id: String, text: String) {
+    suspend fun send(id: String, text: String, expected: CommandHistory.Prompt? = null) {
         val rt = runtime[id] ?: error("No active session")
         val stream = rt.output ?: error("Session disconnected")
         // Acquire in UI event order, before dispatch. A reconnect must never
@@ -217,6 +234,11 @@ class SshManager(context: Context, private val vault: VaultRepository, private v
         rt.writeLock.withLock {
             withContext(Dispatchers.IO) {
                 check(!rt.closed && rt.output === stream && rt.shell?.isConnected == true)
+                if (expected != null) {
+                    if (!vault.state.value.preferences.autocomplete || !expected.same(rt.terminal.buffer.prompt())) return@withContext
+                    check(text.none(Char::isISOControl))
+                }
+                rt.exit.sent(text, SystemClock.elapsedRealtime())
                 stream.write(text.toByteArray(Charsets.UTF_8))
                 stream.flush()
             }
@@ -245,6 +267,52 @@ class SshManager(context: Context, private val vault: VaultRepository, private v
     private suspend fun <T> sftp(id: String, action: (ChannelSftp) -> T): T = withContext(Dispatchers.IO) {
         val channel = session(id).openChannel("sftp") as ChannelSftp
         try { channel.connect(10_000); action(channel) } finally { channel.disconnect() }
+    }
+
+    /** Read a bounded tail of regular history files without executing a shell command. */
+    suspend fun commandHistory(id: String): CommandHistory {
+        val history = CommandHistory()
+        if (!vault.state.value.preferences.autocomplete) return history
+        val job = currentCoroutineContext().job
+        try {
+            sftp(id) { ch ->
+                val paths = listOf(".bash_history", ".zsh_history", ".ash_history", ".sh_history",
+                    ".local/share/fish/fish_history")
+                val files = paths.mapNotNull { path ->
+                    if (!job.isActive || !vault.state.value.preferences.autocomplete) return@sftp
+                    try {
+                        val attrs = ch.lstat(path)
+                        if (attrs.isReg && attrs.size > 0) path to attrs else null
+                    } catch (_: SftpException) { null }
+                }.sortedBy { it.second.mTime }
+                for ((path, attrs) in files) {
+                    if (!job.isActive || !vault.state.value.preferences.autocomplete) break
+                    val offset = (attrs.size - CommandHistory.MAX_BYTES).coerceAtLeast(0L)
+                    val bytes = ByteArray(CommandHistory.MAX_BYTES)
+                    try {
+                        var count = 0
+                        ch.get(path, null, offset).use { stream ->
+                            while (count < bytes.size && job.isActive) {
+                                val n = stream.read(bytes, count, bytes.size - count)
+                                if (n <= 0) break
+                                count += n
+                            }
+                        }
+                        if (job.isActive && vault.state.value.preferences.autocomplete)
+                            history.read(String(bytes, 0, count, Charsets.UTF_8), offset > 0, path.endsWith("fish_history"))
+                    } catch (_: SftpException) {
+                        // Another file may still be readable.
+                    } finally { bytes.fill(0) }
+                }
+            }
+        } catch (cancelled: CancellationException) {
+            history.clear()
+            throw cancelled
+        } catch (_: Exception) {
+            // Servers without SFTP still support visible commands from this session.
+        }
+        if (!vault.state.value.preferences.autocomplete) history.clear()
+        return history
     }
 
     suspend fun list(id: String, path: String): Pair<String, List<RemoteFile>> = sftp(id) { channel ->

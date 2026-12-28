@@ -48,6 +48,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.vesper.vps.R
+import io.vesper.vps.ssh.CommandHistory
 import io.vesper.vps.domain.*
 import io.vesper.vps.ui.VesperViewModel
 import io.vesper.vps.ui.components.*
@@ -66,6 +67,9 @@ import kotlinx.coroutines.launch
             }
         }
         return
+    }
+    LaunchedEffect(session.id, selectedId) {
+        if (selectedId == null) select(session.id)
     }
     key(session.id) {
         var panel by rememberSaveable { mutableIntStateOf(R.string.terminal) }
@@ -150,6 +154,32 @@ private enum class Popup { MENU, SESSIONS, NEW, CLOSE, COPY, CLEAR, EDIT, RECENT
     val snippets = vault.snippets
     var editingSnippet by remember { mutableStateOf<Snippet?>(null) }
     var deletingSnippet by remember { mutableStateOf<Snippet?>(null) }
+    val completionEnabled = connected && preferences.autocomplete
+    var candidates by remember(feed, completionEnabled) { mutableStateOf<CommandHistory?>(null) }
+    val recent = remember(feed, completionEnabled) { CommandHistory() }
+    var matches by remember(feed, completionEnabled) { mutableStateOf<Matches?>(null) }
+    var typing by remember(feed, completionEnabled) { mutableStateOf(false) }
+    LaunchedEffect(feed, completionEnabled) {
+        if (completionEnabled) candidates = model.ssh.commandHistory(session.id)
+    }
+    DisposableEffect(feed, completionEnabled) {
+        onDispose { candidates?.clear(); recent.clear() }
+    }
+    val canSuggest = completionEnabled && following && popup == null && !extra && typing &&
+        editingSnippet == null && deletingSnippet == null
+    LaunchedEffect(feed, owner, canSuggest, candidates) {
+        matches = null
+        if (!canSuggest) return@LaunchedEffect
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            feed.changes.collect {
+                delay(35L)
+                val prompt = feed.buffer.prompt()
+                val options = if (prompt == null) emptyList() else
+                    (recent.suggest(prompt.prefix) + candidates?.suggest(prompt.prefix).orEmpty()).distinct().take(3)
+                matches = if (prompt != null && options.isNotEmpty()) Matches(prompt, options) else null
+            }
+        }
+    }
     LaunchedEffect(feed, owner, preferences.lowPower) {
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             feed.changes.collect {
@@ -159,12 +189,24 @@ private enum class Popup { MENU, SESSIONS, NEW, CLOSE, COPY, CLEAR, EDIT, RECENT
         }
     }
     LaunchedEffect(connected) {
-        if (!connected) { extra = false; modifiers = emptySet() }
+        if (!connected) { extra = false; modifiers = emptySet(); if (popup == Popup.SNIPPETS) popup = null }
     }
     BackHandler(immersive && !extra && popup == null) { fullScreen = false }
     BackHandler(extra && popup == null) { extra = false }
-    fun showPopup(value: Popup) { if (ime) surface.hideIme(); popup = value }
+    BackHandler(matches != null && canSuggest) { matches = null; typing = false }
+    fun showPopup(value: Popup) {
+        typing = false
+        if (ime) surface.hideIme()
+        if (value == Popup.SNIPPETS) extra = false
+        popup = value
+    }
     fun dismiss() { popup = null }
+    fun closeSnippets() {
+        surface.hideIme()
+        dismiss()
+        surface.post { if (surface.isAttachedToWindow) surface.requestFocus() }
+    }
+    BackHandler(popup == Popup.SNIPPETS) { closeSnippets() }
     fun review(value: String) {
         if (value.length > 32768) {
             model.report(R.string.input_too_long)
@@ -175,8 +217,13 @@ private enum class Popup { MENU, SESSIONS, NEW, CLOSE, COPY, CLEAR, EDIT, RECENT
         mask = false
         showPopup(Popup.EDIT)
     }
-    fun send(text: String) {
+    fun send(text: String, direct: Boolean = false) {
         if (!connected || text.isEmpty()) return
+        matches = null
+        if (completionEnabled && direct && text == "\r") {
+            feed.buffer.prompt()?.let { recent.add(it.prefix) }
+        }
+        typing = completionEnabled && direct && (text == "\u007f" || text.none(Char::isISOControl))
         surface.follow()
         model.send(session.id, text)
     }
@@ -185,13 +232,14 @@ private enum class Popup { MENU, SESSIONS, NEW, CLOSE, COPY, CLEAR, EDIT, RECENT
             modifiers = if (key in modifiers) modifiers - key else modifiers + key
         } else {
             send(TerminalKeys.sequence(key, ctrl || "Ctrl" in modifiers, alt || "Alt" in modifiers,
-                shift || "Shift" in modifiers, feed.buffer.applicationKeys()))
+                shift || "Shift" in modifiers, feed.buffer.applicationKeys()), direct = true)
             modifiers = emptySet()
         }
     }
     fun androidKeyboard() {
         extra = false
-        if (ime) surface.hideIme() else surface.showIme()
+        if (popup == Popup.SNIPPETS) { dismiss(); surface.showIme() }
+        else if (ime) surface.hideIme() else surface.showIme()
     }
     fun copy(value: String) {
         clipboard.setText(AnnotatedString(value))
@@ -220,16 +268,26 @@ private enum class Popup { MENU, SESSIONS, NEW, CLOSE, COPY, CLEAR, EDIT, RECENT
                     view.onKey = { key, ctrl, alt, shift -> stroke(key, ctrl, alt, shift) }
                     view.onCommit = { text ->
                         if (text.length == 1 && modifiers.isNotEmpty()) stroke(text)
-                        else { modifiers = emptySet(); send(text) }
+                        else { modifiers = emptySet(); send(text, direct = true) }
                     }
                     view.onReview = { review(it) }
-                    view.onTap = { extra = false; surface.showIme() }
+                    view.onTap = { typing = false; extra = false; dismiss(); surface.showIme() }
                     view.onFont = { size -> if (size != preferences.fontSize) model.preferences { it.copy(fontSize = size) } }
                     view.onSize = { width, height -> model.ssh.resize(session.id, width, height) }
                     view.onSelect = { line -> output = line.takeIf { it.isNotBlank() }; showPopup(Popup.COPY) }
                     view.onFollow = { following = it }
                     view.configure(theme, preferences.fontSize, connected)
                 })
+                if (canSuggest) matches?.let { result ->
+                    CommandSuggestions(result, surface, theme) { command ->
+                        typing = false
+                        matches = null
+                        val suffix = command.removePrefix(result.prompt.prefix)
+                        if (suffix.isNotEmpty() && result.prompt.same(feed.buffer.prompt())) {
+                            model.send(session.id, suffix, result.prompt)
+                        }
+                    }
+                }
                 if (!following) {
                     FilledTonalIconButton({ surface.follow() }, Modifier.align(Alignment.BottomEnd).padding(10.dp)) {
                         Icon(Icons.Outlined.VerticalAlignBottom, tr(R.string.follow))
@@ -244,7 +302,24 @@ private enum class Popup { MENU, SESSIONS, NEW, CLOSE, COPY, CLEAR, EDIT, RECENT
                 SessionDock(session, label, sessions.size, theme, compact, ime,
                     back = { surface.hideIme(); fleet() }, switch = { showPopup(Popup.SESSIONS) },
                     close = { showPopup(Popup.CLOSE) }, add = { showPopup(Popup.NEW) }, keyboard = { androidKeyboard() })
-                if (!compact || extra) {
+                if (popup == Popup.SNIPPETS) {
+                    val deckHeight = if (ime) (available * .74f).coerceAtMost(305.dp)
+                        else (available * .51f).coerceAtMost(345.dp)
+                    SnippetDeck(snippets, theme, Modifier.height(deckHeight),
+                        pick = { snippet ->
+                            val command = snippet.command.trimEnd()
+                            if (command.any(Char::isISOControl)) {
+                                review(command.replace(Regex("\\s*\\n\\s*"), "; "))
+                            } else if (connected) {
+                                closeSnippets()
+                                send(command)
+                            }
+                        },
+                        edit = { editingSnippet = it }, delete = { deletingSnippet = it },
+                        run = { if (connected) { closeSnippets(); send(it.command.trimEnd() + "\r") } },
+                        keys = { closeSnippets(); extra = true }, history = { showPopup(Popup.RECENT) },
+                        colors = { showPopup(Popup.COLORS) }, close = { closeSnippets() })
+                } else if (!compact || extra) {
                     TerminalKeyboard(theme, extra, connected, modifiers,
                         Modifier.heightIn(max = if (extra) available * .62f else 50.dp),
                         key = { stroke(it) }, toggle = {
@@ -320,41 +395,6 @@ private enum class Popup { MENU, SESSIONS, NEW, CLOSE, COPY, CLEAR, EDIT, RECENT
             dismissButton = { TextButton({ history.clear(); dismiss() }) { Text(tr(R.string.clear)) } })
         else -> Unit
     }
-    if (popup == Popup.SNIPPETS) AlertDialog(onDismissRequest = { dismiss() }, title = { Text(tr(R.string.snippets)) },
-        text = { LazyColumn(Modifier.heightIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            item { Text(tr(R.string.snippet_detail), style = MaterialTheme.typography.bodySmall) }
-            item {
-                Button(onClick = { editingSnippet = Snippet() }, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Outlined.Add, null); Spacer(Modifier.width(6.dp)); Text(tr(R.string.new_snippet))
-                }
-            }
-            if (snippets.isEmpty()) item { Text(tr(R.string.no_items)) }
-            items(snippets, key = { it.id }) { s ->
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Outlined.Code, null, tint = MaterialTheme.colorScheme.primary)
-                            Spacer(Modifier.width(8.dp))
-                            Text(s.name, Modifier.weight(1f), fontWeight = FontWeight.SemiBold, maxLines = 1)
-                            IconButton(onClick = { editingSnippet = s }) { Icon(Icons.Outlined.Edit, tr(R.string.edit)) }
-                            IconButton(onClick = { deletingSnippet = s }) { Icon(Icons.Outlined.DeleteOutline, tr(R.string.delete)) }
-                        }
-                        Ltr { Text(s.command, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace), maxLines = 4) }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = {
-                                review(s.command.trim().replace(Regex("\\s*\\n\\s*"), "; "))
-                            }, modifier = Modifier.weight(1f)) { Text(tr(R.string.insert)) }
-                            Button(onClick = {
-                                send(s.command.trimEnd() + "\r")
-                                dismiss()
-                            }, enabled = connected, modifier = Modifier.weight(1f)) {
-                                Icon(Icons.Outlined.PlayArrow, null); Spacer(Modifier.width(4.dp)); Text(tr(R.string.run_snippet))
-                            }
-                        }
-                    }
-                }
-            }
-        } }, confirmButton = { TextButton(onClick = { dismiss() }) { Text(tr(R.string.close)) } })
     editingSnippet?.let { snippet ->
         SnippetEditor(snippet, { editingSnippet = null }) { saved -> model.saveSnippet(saved); editingSnippet = null }
     }

@@ -98,10 +98,14 @@ internal class TerminalSurface(context: Context, private val buffer: TerminalBuf
     }
 
     override fun onDetachedFromWindow() {
+        if (hasFocus()) hideIme()
         removeCallbacks(resize)
         scroller.forceFinished(true)
         super.onDetachedFromWindow()
     }
+
+    fun cursorLeft(column: Int) = inset + column * cw
+    fun cursorTop(row: Int) = inset / 2f + row * ch
 
     fun showIme() {
         if (!connected) return

@@ -207,4 +207,11 @@
     <string name="exit_fullscreen">Выйти из полноэкранного режима</string>
     <string name="input_too_long">Больше 32 768 символов. Вставьте более короткий фрагмент.</string>
     <string name="output_too_long">Уточните поиск, чтобы скопировать менее 200 000 символов.</string>
+    <string name="autocomplete">Автодополнение команд</string>
+    <string name="autocomplete_detail">Предлагать команды из истории оболочки этого сервера по SFTP и недавние видимые команды. Подсказки хранятся в оперативной памяти и не выполняются автоматически.</string>
+    <string name="search_snippets">Поиск сниппетов</string>
+    <string name="resume_session">Продолжить сеанс</string>
+    <string name="developer">Разработчик</string>
+    <string name="email">Эл. почта</string>
+    <string name="link_unavailable">Нет приложения для открытия ссылки.</string>
 </resources>

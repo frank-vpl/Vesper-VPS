@@ -24,6 +24,7 @@
 
 ---
 
+- **New in 0.4.0** — resume a session from Fleet, insert a snippet from the terminal and tap a suggestion to complete a previous command. Disable suggestions in **Settings → Terminal → Command autocomplete**. A normal shell exit closes the session even with automatic reconnection enabled. See the [changes](CHANGELOG.md) and [validation record](docs/VALIDATION.md).
 - **New in 0.3.0** — a full-screen terminal with direct input, session switcher, two extended keyboard layouts, output search, paste review and pinch zoom, backed by a bounded VT screen with ANSI colors, alternate-screen handling, application cursor keys and resize support. Fleet, searchable Toolkit, SFTP breadcrumbs and folder search, live appearance preview and all eight locales were refreshed. See the [terminal guide](docs/Terminal.md).
 - **Hide-IP by default** — host/session lists mask addresses (for example `*****.89`) with an eye toggle; edit forms and connections keep the real address.
 
@@ -104,7 +105,7 @@ Get the latest signed APK from [GitHub Releases](https://github.com/frank-vpl/Ve
 
 ## Release status
 
-Version 0.3.0 is the current public development release. Its terminal engine passed standalone JVM checks and CI build/test/lint; full xterm compatibility is not guaranteed, so advanced curses/TUI programs may still need work. Test with non-critical servers first and report issues with your Android version and device model.
+Version 0.4.0 is the current public development release. Its terminal engine passed standalone JVM checks and CI build/test/lint; full xterm compatibility is not guaranteed, so advanced curses/TUI programs may still need work. Test with non-critical servers first and report issues with your Android version and device model.
 
 ## Build from source
 

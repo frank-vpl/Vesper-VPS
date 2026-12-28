@@ -10,6 +10,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -33,7 +39,7 @@ import io.vesper.vps.domain.*
 import io.vesper.vps.ui.VesperViewModel
 import io.vesper.vps.ui.components.*
 
-@Composable fun FleetScreen(vault: Vault, sessions: List<TerminalSession>, model: VesperViewModel, onConnect: (Host) -> Unit) {
+@Composable fun FleetScreen(vault: Vault, sessions: List<TerminalSession>, model: VesperViewModel, resume: (String) -> Unit, onConnect: (Host) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var group by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableIntStateOf(0) }
@@ -43,6 +49,8 @@ import io.vesper.vps.ui.components.*
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var remove by remember { mutableStateOf<Host?>(null) }
     val selected = vault.hosts.firstOrNull { it.id == selectedId }
+    val live = remember(sessions) { sessions.filter { it.state == ConnectionState.CONNECTED }.asReversed() }
+    var groupMenu by remember { mutableStateOf(false) }
     val states = remember(sessions) {
         sessions.groupBy { it.host.id }.mapValues { (_, entries) ->
             entries.firstOrNull { it.state == ConnectionState.CONNECTED }?.state ?: entries.last().state
@@ -74,54 +82,71 @@ import io.vesper.vps.ui.components.*
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             LazyColumn(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 24.dp)) {
-                item {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(tr(R.string.your_servers), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        IconButton({ model.preferences { it.copy(hideIp = !it.hideIp) } }) {
-                            Icon(if (hide) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, tr(R.string.hide_ip))
-                        }
-                        FilledIconButton({ editor = Host() }) { Icon(Icons.Outlined.Add, tr(R.string.new_host)) }
-                    }
+                item(key = "fleet:header") {
+                    FleetHeader(hide, { model.preferences { it.copy(hideIp = !it.hideIp) } }, { editor = Host() })
+                }
+                if (live.isNotEmpty()) item(key = "fleet:live") {
+                    SessionStrip(live, hide, resume)
                 }
                 if (vault.hosts.isNotEmpty()) {
-                    item {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                            SummaryTile(Modifier.weight(1f), vault.hosts.size, tr(R.string.all_hosts), Icons.Outlined.Dns, filter == 0) { filter = 0 }
-                            SummaryTile(Modifier.weight(1f), connectedIds.size, tr(R.string.connected), Icons.Outlined.Bolt, filter == 1) { filter = 1 }
-                            SummaryTile(Modifier.weight(1f), favorites, tr(R.string.favorites), Icons.Outlined.StarOutline, filter == 2) { filter = 2 }
-                        }
-                    }
-                    item {
-                        TextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
-                            shape = MaterialTheme.shapes.medium,
-                            colors = TextFieldDefaults.colors(unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent),
-                            placeholder = { Text(tr(R.string.search_hosts), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                            leadingIcon = { Icon(Icons.Outlined.Search, null) },
-                            trailingIcon = {
-                                if (query.isNotEmpty()) IconButton({ query = "" }) { Icon(Icons.Outlined.Close, tr(R.string.clear)) }
-                                else IconButton({ recent = !recent }) {
-                                    Icon(if (recent) Icons.Outlined.History else Icons.Outlined.SortByAlpha, tr(R.string.sort),
-                                        tint = if (recent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            })
-                    }
-                    item {
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
-                            item {
-                                FilledTonalButton({ quick = true }, contentPadding = PaddingValues(horizontal = 13.dp)) {
-                                    Icon(Icons.Outlined.Bolt, null, modifier = Modifier.size(18.dp))
-                                    Text(tr(R.string.quick_connect), style = MaterialTheme.typography.labelLarge)
+                    item(key = "fleet:search") {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            val c = MaterialTheme.colorScheme
+                            TextField(query, { query = it }, Modifier.weight(1f), singleLine = true,
+                                shape = MaterialTheme.shapes.medium,
+                                colors = TextFieldDefaults.colors(unfocusedContainerColor = c.surfaceContainer,
+                                    focusedContainerColor = c.surfaceContainerHigh,
+                                    focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent),
+                                placeholder = { Text(tr(R.string.search_hosts), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    style = MaterialTheme.typography.bodyMedium) },
+                                leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                                trailingIcon = {
+                                    if (query.isNotEmpty()) IconButton({ query = "" }) { Icon(Icons.Outlined.Close, tr(R.string.clear)) }
+                                    else if (groups.isNotEmpty()) Box {
+                                        IconButton({ groupMenu = true }) {
+                                            Icon(Icons.Outlined.FilterList, tr(R.string.groups),
+                                                tint = if (group.isEmpty()) c.onSurfaceVariant else c.primary)
+                                        }
+                                        DropdownMenu(groupMenu, { groupMenu = false }) {
+                                            DropdownMenuItem(text = { Text(tr(R.string.all)) }, onClick = { group = ""; groupMenu = false })
+                                            groups.forEach { name ->
+                                                DropdownMenuItem(text = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                                    trailingIcon = { Text((groupCounts[name] ?: 0).toString()) },
+                                                    onClick = { group = name; groupMenu = false })
+                                            }
+                                        }
+                                    }
+                                })
+                            Surface(onClick = { quick = true }, color = c.primaryContainer, shape = MaterialTheme.shapes.medium) {
+                                Row(Modifier.height(56.dp).widthIn(max = 124.dp).padding(horizontal = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Outlined.Bolt, null, modifier = Modifier.size(19.dp))
+                                    Text(tr(R.string.quick_connect), style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 }
                             }
-                            if (groups.isNotEmpty()) {
-                                item { FilterChip(group.isEmpty(), { group = "" }, { Text(tr(R.string.all)) }) }
-                                items(groups, key = { it }) { name ->
-                                    FilterChip(group == name, { group = if (group == name) "" else name },
-                                        { Text("$name  " + (groupCounts[name] ?: 0), maxLines = 1) })
-                                }
+                        }
+                    }
+                    item(key = "fleet:filters") {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+                            if (group.isNotEmpty()) item {
+                                FilterChip(true, { group = "" }, { Text(group, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.widthIn(max = 140.dp)) }, trailingIcon = { Icon(Icons.Outlined.Close, tr(R.string.clear), Modifier.size(15.dp)) })
+                            }
+                            item { FleetFilter(tr(R.string.all_hosts), vault.hosts.size, filter == 0) { filter = 0 } }
+                            item { FleetFilter(tr(R.string.favorites), favorites, filter == 2) { filter = if (filter == 2) 0 else 2 } }
+                            item { FleetFilter(tr(R.string.connected), connectedIds.size, filter == 1) { filter = if (filter == 1) 0 else 1 } }
+                        }
+                    }
+                    item(key = "fleet:sort") {
+                        Row(Modifier.fillMaxWidth().padding(start = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(tr(R.string.your_servers), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f))
+                            TextButton({ recent = !recent }, contentPadding = PaddingValues(horizontal = 6.dp)) {
+                                Icon(if (recent) Icons.Outlined.History else Icons.Outlined.SortByAlpha, tr(R.string.sort), Modifier.size(16.dp))
+                                Spacer(Modifier.width(5.dp))
+                                Text(if (recent) tr(R.string.recent) else "A–Z", style = MaterialTheme.typography.labelMedium)
                             }
                         }
                     }
@@ -133,8 +158,8 @@ import io.vesper.vps.ui.components.*
                         TextButton({ group = ""; query = ""; filter = 0 }) { Text(tr(R.string.reset_filters)) }
                     }
                 }
-                items(visible, key = { it.id }) { host ->
-                    HostCard(host, states[host.id], selectedId == host.id && wide,
+                items(visible, key = { "host:" + it.id }) { host ->
+                    HostCard(host, states[host.id], selectedId == host.id && wide, wide,
                         host.credentialId?.let { it in credentials } == true, hide, { selectedId = host.id }, { onConnect(host) })
                 }
             }
@@ -172,71 +197,110 @@ import io.vesper.vps.ui.components.*
     remove?.let { host -> ConfirmDialog(tr(R.string.delete), tr(R.string.delete_warning), { remove = null }, { model.deleteHost(host.id); selectedId = null }, tr(R.string.delete)) }
 }
 
-@Composable private fun WelcomeCard(add: () -> Unit, quick: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large)
-        .background(Brush.linearGradient(listOf(colors.primaryContainer, colors.surfaceContainer, colors.surfaceContainer)))
-        .padding(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Surface(color = Color(0xFF141629), shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
-            Ltr {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Dot(Color(0xFF61E1B1)); Dot(Color(0xFF576281)); Dot(Color(0xFF394462))
-                    }
-                    Spacer(Modifier.height(5.dp))
-                    Text("$ ssh root@server", color = Color(0xFFB7C4E1), fontFamily = FontFamily.Monospace, fontSize = 14.sp)
-                    Text("root@server:~# ▌", color = Color(0xFF61E1B1), fontFamily = FontFamily.Monospace, fontSize = 14.sp)
-                }
-            }
-        }
-        Text(tr(R.string.no_hosts), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text(tr(R.string.no_hosts_detail), color = colors.onSurfaceVariant)
-        Button(add, Modifier.fillMaxWidth()) { Icon(Icons.Outlined.Add, null); Spacer(Modifier.width(6.dp)); Text(tr(R.string.new_host)) }
-        OutlinedButton(quick, Modifier.fillMaxWidth()) { Icon(Icons.Outlined.Bolt, null); Spacer(Modifier.width(6.dp)); Text(tr(R.string.quick_connect)) }
+@Composable private fun FleetHeader(hide: Boolean, toggle: () -> Unit, add: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Image(painterResource(R.drawable.ic_launcher), null, Modifier.size(40.dp))
+        Spacer(Modifier.width(10.dp))
+        Text(tr(R.string.app_name), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.headlineSmall,
+            modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        IconButton(toggle) { Icon(if (hide) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, tr(R.string.hide_ip),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(21.dp)) }
+        FilledIconButton(add, shape = RoundedCornerShape(14.dp)) { Icon(Icons.Outlined.Add, tr(R.string.new_host)) }
     }
 }
 
-@Composable private fun SummaryTile(modifier: Modifier, count: Int, label: String, icon: androidx.compose.ui.graphics.vector.ImageVector,
-    selected: Boolean, action: () -> Unit) {
+@Composable private fun SessionStrip(sessions: List<TerminalSession>, hide: Boolean, resume: (String) -> Unit) {
     val c = MaterialTheme.colorScheme
-    Surface(onClick = action, modifier = modifier, shape = MaterialTheme.shapes.medium,
-        color = if (selected) c.primaryContainer else c.surfaceContainer,
-        border = if (selected) BorderStroke(1.dp, c.primary.copy(alpha = .45f)) else null) {
-        Column(Modifier.padding(horizontal = 11.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                Icon(icon, null, tint = if (selected) c.primary else c.onSurfaceVariant, modifier = Modifier.size(17.dp))
-                Text(count.toString(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1)
+    val strip = Brush.linearGradient(listOf(c.primaryContainer, c.surfaceContainer))
+    LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        items(sessions, key = { it.id }) { session ->
+            val host = session.host
+            Surface(onClick = { resume(session.id) }, shape = MaterialTheme.shapes.large,
+                color = Color.Transparent, border = BorderStroke(1.dp, c.primary.copy(alpha = .21f)),
+                modifier = Modifier.fillParentMaxWidth(if (sessions.size > 1) .84f else 1f)) {
+                Row(Modifier.background(strip).padding(horizontal = 15.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(46.dp).clip(RoundedCornerShape(15.dp)).background(c.primary.copy(alpha = .14f)),
+                        contentAlignment = Alignment.Center) {
+                        Icon(Icons.Outlined.Terminal, null, tint = c.primary)
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Dot(c.primary)
+                            Text(tr(R.string.connected), style = MaterialTheme.typography.labelMedium, color = c.primary)
+                        }
+                        Ltr { Text(host.user + "@" + host.label(hide), style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    }
+                    Icon(Icons.Outlined.ArrowForward, tr(R.string.resume_session), tint = c.primary)
+                }
             }
-            Text(label, style = MaterialTheme.typography.labelMedium, color = if (selected) c.onPrimaryContainer else c.onSurfaceVariant,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
-@Composable private fun HostCard(host: Host, state: ConnectionState?, selected: Boolean, hasCredential: Boolean,
-    hideIp: Boolean, detail: () -> Unit, connect: () -> Unit) {
+
+@Composable private fun FleetFilter(label: String, count: Int, active: Boolean, change: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val fg = if (active) c.onPrimary else c.onSurfaceVariant
+    Surface(onClick = change, color = if (active) c.primary else c.surfaceContainer,
+        modifier = Modifier.semantics { selected = active }, shape = CircleShape) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), horizontalArrangement = Arrangement.spacedBy(7.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text(label, color = fg, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+            Text(count.toString(), color = fg.copy(alpha = .85f), style = MaterialTheme.typography.labelMedium)
+        }
+    }
+}
+
+@Composable private fun WelcomeCard(add: () -> Unit, quick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge)
+        .background(Brush.verticalGradient(listOf(c.primaryContainer.copy(alpha = .68f), c.surfaceContainer)))
+        .padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.fillMaxWidth().height(114.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(112.dp).clip(CircleShape).background(c.primary.copy(alpha = .055f)))
+            Box(Modifier.size(86.dp).clip(CircleShape).background(c.primary.copy(alpha = .09f)))
+            Surface(color = c.primary, shape = RoundedCornerShape(19.dp)) {
+                Icon(Icons.Outlined.Terminal, null, tint = c.onPrimary, modifier = Modifier.padding(14.dp).size(34.dp))
+            }
+        }
+        Text(tr(R.string.no_hosts), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(tr(R.string.no_hosts_detail), color = c.onSurfaceVariant, textAlign = TextAlign.Center)
+        Button(add, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Icon(Icons.Outlined.Add, null); Spacer(Modifier.width(7.dp)); Text(tr(R.string.new_host))
+        }
+        OutlinedButton(quick, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Icon(Icons.Outlined.Bolt, null); Spacer(Modifier.width(7.dp)); Text(tr(R.string.quick_connect))
+        }
+    }
+}
+
+@Composable private fun HostCard(host: Host, state: ConnectionState?, selected: Boolean, wide: Boolean,
+    hasCredential: Boolean, hideIp: Boolean, detail: () -> Unit, connect: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val live = state == ConnectionState.CONNECTED
-    Surface(onClick = detail, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
-        border = if (selected || live) BorderStroke(1.dp, c.primary.copy(alpha = if (selected) .8f else .25f)) else null,
+    Surface(onClick = if (wide) detail else connect, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
+        border = if (selected) BorderStroke(1.dp, c.primary) else null,
         color = if (selected) c.primaryContainer else c.surfaceContainer) {
-        Row(Modifier.padding(start = 13.dp, end = 8.dp, top = 14.dp, bottom = 14.dp),
+        Row(Modifier.padding(start = 13.dp, end = 5.dp, top = 14.dp, bottom = 14.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box {
-                OsIcon(host.os, 46.dp)
-                if (live) Box(Modifier.align(Alignment.BottomEnd).size(12.dp).clip(CircleShape).background(c.surfaceContainer),
+                OsIcon(host.os, 44.dp)
+                if (live) Box(Modifier.align(Alignment.BottomEnd).size(13.dp).clip(CircleShape).background(c.surfaceContainer),
                     contentAlignment = Alignment.Center) { Dot(c.primary) }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(host.label(hideIp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
                         maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                    if (host.favorite) Icon(Icons.Outlined.Star, tr(R.string.favorite), tint = c.secondary, modifier = Modifier.size(16.dp))
-                    if (hasCredential) Icon(Icons.Outlined.Lock, tr(R.string.saved_credential), modifier = Modifier.size(13.dp), tint = c.onSurfaceVariant)
+                    if (host.favorite) Icon(Icons.Outlined.Star, tr(R.string.favorite), tint = c.secondary, modifier = Modifier.size(15.dp))
+                    if (hasCredential) Icon(Icons.Outlined.Lock, tr(R.string.saved_credential), modifier = Modifier.size(12.dp), tint = c.onSurfaceVariant)
                 }
-                Ltr { Text(host.displayAddress(hideIp), fontFamily = FontFamily.Monospace,
-                    style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (state != null) Text(stateLabel(state), color = when (state) {
+                Ltr { Text(host.displayAddress(hideIp), fontFamily = FontFamily.Monospace, fontSize = 12.sp,
+                    color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    if (state != null && state != ConnectionState.CLOSED) Text(stateLabel(state), color = when (state) {
                         ConnectionState.CONNECTED -> c.primary
                         ConnectionState.ERROR -> c.error
                         else -> c.onSurfaceVariant
@@ -245,9 +309,9 @@ import io.vesper.vps.ui.components.*
                         color = c.onSurfaceVariant, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            FilledTonalIconButton(connect, colors = IconButtonDefaults.filledTonalIconButtonColors(
-                containerColor = if (live) c.primary else c.surfaceContainerHigh, contentColor = if (live) c.onPrimary else c.primary)) {
-                Icon(Icons.Outlined.Terminal, tr(if (live) R.string.terminal else R.string.connect))
+            IconButton(if (wide) connect else detail) {
+                Icon(if (wide) Icons.Outlined.Terminal else Icons.Outlined.MoreVert,
+                    tr(if (wide) R.string.connect else R.string.more), tint = if (wide) c.primary else c.onSurfaceVariant)
             }
         }
     }
@@ -388,18 +452,19 @@ import io.vesper.vps.ui.components.*
     VesperTheme(Appearance.DARK) {
         Surface {
             Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                LargeHeading("Your servers", "Manage your infrastructure")
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SummaryTile(Modifier.weight(1f), 3, "All hosts", Icons.Outlined.Dns, true) {}
-                    SummaryTile(Modifier.weight(1f), 1, "Connected", Icons.Outlined.Bolt, false) {}
-                    SummaryTile(Modifier.weight(1f), 2, "Favorites", Icons.Outlined.StarOutline, false) {}
+                FleetHeader(true, {}, {})
+                val host = Host(name = "Northstar", address = "northstar.example.invalid", os = Os.UBUNTU, group = "Production", favorite = true)
+                SessionStrip(listOf(TerminalSession("preview", host, ConnectionState.CONNECTED)), true) {}
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    FleetFilter("All hosts", 3, true) {}
+                    FleetFilter("Favorites", 1, false) {}
+                    FleetFilter("Connected", 1, false) {}
                 }
-                HostCard(Host(name = "Northstar", address = "northstar.example.invalid", os = Os.UBUNTU, group = "Production", favorite = true),
-                    ConnectionState.CONNECTED, false, true, true, {}, {})
+                HostCard(host, ConnectionState.CONNECTED, false, false, true, true, {}, {})
                 HostCard(Host(name = "Harbor", address = "harbor.example.invalid", os = Os.DEBIAN, group = "Staging"),
-                    null, false, false, true, {}, {})
+                    null, false, false, false, true, {}, {})
                 HostCard(Host(name = "Orbit", address = "orbit.example.invalid", os = Os.ARCH),
-                    ConnectionState.RECONNECTING, false, false, true, {}, {})
+                    ConnectionState.RECONNECTING, false, false, false, true, {}, {})
             }
         }
     }

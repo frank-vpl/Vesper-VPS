@@ -2,6 +2,14 @@
 
 All notable changes to Vesper VPS are documented here.
 
+## [0.4.0] - 2026-12-28
+
+- A shell that exits with `exit`, `logout` or Ctrl+D closes its session even if the SSH exit status arrives after EOF. A lost connection can still retry.
+- Fleet now offers one-tap session resume, grouped host filters, search and quick connect. On phones, tap a server to connect and use its overflow menu for details.
+- Search a compact snippets list in Toolkit or below the terminal. Tap to insert a single line, or choose Run from its menu.
+- Complete commands from this server's history near the cursor. The new Terminal setting is on by default.
+- About lists Hossein Pira and links to Telegram, email and GitHub.
+
 ## [0.3.0] - 2026-12-28
 
 ### Added

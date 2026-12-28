@@ -67,6 +67,12 @@ private enum class Destination(val title: Int, val icon: androidx.compose.ui.gra
                 .onFailure { model.report(R.string.operation_failed) }
         } else context.stopService(intent)
     }
+    LaunchedEffect(route, sessions, selectedId) {
+        if (route == Destination.SESSIONS && selectedId != null && model.sessions.value.none { it.id == selectedId }) {
+            selectedId = model.sessions.value.lastOrNull()?.id
+            if (selectedId == null) route = Destination.FLEET
+        }
+    }
     BackHandler(route != Destination.FLEET) { route = Destination.FLEET }
     VesperTheme(vault.preferences.appearance) {
         if (!ready || unavailable) {
@@ -110,7 +116,10 @@ private enum class Destination(val title: Int, val icon: androidx.compose.ui.gra
                     Box(Modifier.weight(1f).fillMaxHeight()) {
                         navigationState.SaveableStateProvider(route.name) {
                             when (route) {
-                                Destination.FLEET -> FleetScreen(vault, sessions, model) { host ->
+                                Destination.FLEET -> FleetScreen(vault, sessions, model, resume = { id ->
+                                    selectedId = id
+                                    route = Destination.SESSIONS
+                                }) { host ->
                                     val existing = sessions.lastOrNull { it.host.id == host.id && it.state !in setOf(ConnectionState.ERROR, ConnectionState.CLOSED) }
                                     val saved = vault.credentials.firstOrNull { it.id == host.credentialId }
                                     if (existing != null) { selectedId = existing.id; route = Destination.SESSIONS }

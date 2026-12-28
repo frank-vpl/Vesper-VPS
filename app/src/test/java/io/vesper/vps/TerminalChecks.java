@@ -2,13 +2,85 @@ package io.vesper.vps;
 
 import io.vesper.vps.ssh.TerminalBuffer;
 import java.util.Random;
+import io.vesper.vps.ssh.CommandHistory;
+import io.vesper.vps.ssh.ShellExit;
+import java.util.Arrays;
 
 /** Dependency-free regression suite, also run from CoreTest under Gradle. */
 public final class TerminalChecks {
     private static void equal(Object expected, Object actual) {
         if (!expected.equals(actual)) throw new AssertionError("Expected ["+expected+"] got ["+actual+"]");
     }
+    private static void shellTermination() {
+        ShellExit e = new ShellExit();
+        // Nonzero exit codes are also deliberate terminations.
+        equal(true,e.finished(0,false,true,100));
+        equal(true,e.finished(17,false,false,100));
+        equal(true,e.finished(-1,true,true,100));
+        equal(false,e.finished(-1,false,true,100));
+        equal(false,e.finished(-1,true,false,100));
+        for (String part : new String[]{"e","x","i","t","\r"}) e.sent(part, 120);
+        equal(true,e.finished(-1,false,true,410));
+        equal(false,e.finished(-1,false,false,410));
+        equal(false,e.finished(-1,false,true,6200));
+        e.reset();
+        e.sent("\004", 230);
+        equal(true,e.finished(-1,false,true,460));
+        equal(false,e.finished(-1,true,false,460)); // Ctrl+D consumed by interactive app
+        e.sent("whoami\r", 455);
+        equal(false,e.finished(-1,false,true,600));
+        e.sent("echo exit\r", 690);
+        equal(false,e.finished(-1,false,true,710));
+        e.sent("logout\n", 890);
+        equal(true,e.finished(-1,false,true,930));
+        e.reset();
+        equal(false,e.finished(-1,false,true,970));
+    }
+
+    private static void commandCompletion() {
+        CommandHistory h = new CommandHistory();
+        h.read("apt upgrade\napt update\n#1700000000\napt clean\napt install nginx\napt update\n", false, false);
+        equal(Arrays.asList("apt update","apt install nginx","apt clean"),h.suggest("ap"));
+        equal(0,h.suggest("a").size());
+        equal(0,h.suggest("apt update").size());
+        equal("t update",h.suggest("ap").get(0).substring(2));
+        h.read(": 1700000001:0;du -sh /tmp\r\n",false,false);
+        equal("du -sh /tmp",h.suggest("du").get(0));
+        h.read("- cmd: systemctl status nginx\n  when: 111\n",false,true);
+        equal("systemctl status nginx",h.suggest("sy").get(0));
+        h.read("partial line\npwd\n",true,false);
+        equal(0,h.suggest("pa").size());
+        equal("pwd",h.suggest("pw").get(0));
+        h.read("echo --token hidden\necho abc\033[2J\necho abc\u202Edef\necho ok\\\necho more\n"+
+               "echo --password=x\necho https://user:pass@example.org/\necho a\tb\necho a\u0085b\n",false,false);
+        equal(0,h.suggest("ec").size());
+        CommandHistory separate = new CommandHistory();
+        equal(0,separate.suggest("ap").size());
+        h.clear();
+        equal(0,h.suggest("ap").size());
+        TerminalBuffer b = new TerminalBuffer();
+        b.resize(12,3);
+        b.append("\033[32mroot@server:~#\033[0m ap");
+        CommandHistory.Prompt p = b.prompt();
+        equal("ap", p.prefix);
+        equal(true,p.same(b.prompt()));
+        b.append("t");
+        equal(false,p.same(b.prompt())); // stale suggestion
+        b.append("\033[D");
+        equal(true,b.prompt()==null); // mid-line edit
+        b.append("\033[?1049hroot# hi");
+        equal(true,b.prompt()==null); // full-screen program
+        b.append("\033[?1049l\r\nPassword: ");
+        equal(true,b.prompt()==null);
+        b.append("\r\nuser$ ec");
+        equal("ec",b.prompt().prefix);
+        b.append("\033[?25l");
+        equal(true,b.prompt()==null);
+        System.out.println("Exit / Ctrl+D, transport loss, prompt detection and history checks passed.");
+    }
     public static void main(String[] args) {
+        shellTermination();
+        commandCompletion();
         TerminalBuffer b = new TerminalBuffer();
         b.append("hello\rbye\033[");
         b.append("K\n\033[32mworld\033[0m");

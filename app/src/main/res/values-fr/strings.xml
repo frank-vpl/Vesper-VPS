@@ -207,4 +207,11 @@
     <string name="exit_fullscreen">Quitter le plein écran</string>
     <string name="input_too_long">Plus de 32 768 caractères. Collez une section plus courte.</string>
     <string name="output_too_long">Affinez la recherche pour copier moins de 200 000 caractères.</string>
+    <string name="autocomplete">Autocomplétion des commandes</string>
+    <string name="autocomplete_detail">Suggestions issues de l’historique du shell de ce serveur via SFTP et des commandes visibles récentes. Elles restent en mémoire et ne sont jamais exécutées automatiquement.</string>
+    <string name="search_snippets">Rechercher un extrait</string>
+    <string name="resume_session">Reprendre la session</string>
+    <string name="developer">Développeur</string>
+    <string name="email">E-mail</string>
+    <string name="link_unavailable">Aucune application ne peut ouvrir ce lien.</string>
 </resources>

@@ -43,9 +43,6 @@ import java.util.Date
     val credentials = remember(vault.credentials, term) {
         if (term.isEmpty()) vault.credentials else vault.credentials.filter { it.name.contains(term, true) }
     }
-    val snippets = remember(vault.snippets, term) {
-        if (term.isEmpty()) vault.snippets else vault.snippets.filter { it.name.contains(term, true) || it.command.contains(term, true) }
-    }
     val list = rememberLazyListState()
     LaunchedEffect(tab, query) { list.scrollToItem(0) }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -53,12 +50,16 @@ import java.util.Date
         ScrollableTabRow(tab, edgePadding = 12.dp, containerColor = MaterialTheme.colorScheme.background, divider = {}) {
             sections.forEachIndexed { index, label -> Tab(tab == index, onClick = { tab = index }, text = { Text(tr(label), maxLines = 1) }) }
         }
-        if ((tab == 0 && vault.credentials.isNotEmpty()) || (tab == 1 && vault.snippets.isNotEmpty())) {
+        if (tab == 0 && vault.credentials.isNotEmpty()) {
             OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp), singleLine = true,
                 leadingIcon = { Icon(Icons.Outlined.Search, null) }, placeholder = { Text(tr(sections[tab])) },
                 trailingIcon = { if (query.isNotEmpty()) IconButton({ query = "" }) { Icon(Icons.Outlined.Close, tr(R.string.clear)) } })
         }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, verticalArrangement = Arrangement.spacedBy(9.dp), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 24.dp)) {
+        if (tab == 1) {
+            SnippetBrowser(vault.snippets, Modifier.fillMaxWidth().weight(1f),
+                onPick = { snippet = it }, onEdit = { snippet = it },
+                onDelete = { target -> confirmation = { model.deleteSnippet(target.id) }; isForget = false })
+        } else LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, verticalArrangement = Arrangement.spacedBy(9.dp), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 24.dp)) {
             when (tab) {
                 0 -> {
                     item { InfoCard(Icons.Outlined.Shield, tr(R.string.security), tr(R.string.credential_detail)) }
@@ -71,18 +72,6 @@ import java.util.Date
                         }
                     }
                     if (credentials.isEmpty()) item { EmptyState(Icons.Outlined.Key, tr(if (query.isBlank()) R.string.no_items else R.string.no_results)) }
-                }
-                1 -> {
-                    item { Text(tr(R.string.snippet_detail), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    item { Button(onClick = { snippet = Snippet() }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Outlined.Add, null); Spacer(Modifier.width(6.dp)); Text(tr(R.string.new_snippet)) } }
-                    if (snippets.isEmpty()) item { EmptyState(Icons.Outlined.Code, tr(if (query.isBlank()) R.string.no_items else R.string.no_results)) }
-                    items(snippets, key = { it.id }) { s ->
-                        Card(onClick = { snippet = s }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-                            ListLine(Icons.Outlined.Code, s.name, s.command) {
-                                IconButton(onClick = { confirmation = { model.deleteSnippet(s.id) }; isForget = false }) { Icon(Icons.Outlined.DeleteOutline, tr(R.string.delete)) }
-                            }
-                        }
-                    }
                 }
                 2 -> {
                     item { Button(onClick = { group = true }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Outlined.Add, null); Spacer(Modifier.width(6.dp)); Text(tr(R.string.new_group)) } }

@@ -114,4 +114,11 @@
     <string name="exit_fullscreen">Exit full screen</string>
     <string name="input_too_long">Text exceeds 32,768 characters. Paste a smaller section.</string>
     <string name="output_too_long">Narrow the search to copy fewer than 200,000 characters.</string>
+    <string name="autocomplete">Command autocomplete</string>
+    <string name="autocomplete_detail">Show suggestions from this server’s shell history over SFTP and recent visible commands. Suggestions stay in memory and never run automatically.</string>
+    <string name="search_snippets">Search snippets</string>
+    <string name="resume_session">Resume session</string>
+    <string name="developer">Developer</string>
+    <string name="email">Email</string>
+    <string name="link_unavailable">No app can open this link.</string>
 </resources>

@@ -64,7 +64,8 @@ data class Preferences(
     val secureScreen: Boolean = true,
     val fontSize: Int = 11,
     val palette: TerminalPalette = TerminalPalette.VESPER_DARK,
-    val hideIp: Boolean = true
+    val hideIp: Boolean = true,
+    val autocomplete: Boolean = true
 )
 data class Vault(
     val hosts: List<Host> = emptyList(),

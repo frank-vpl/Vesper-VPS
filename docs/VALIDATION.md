@@ -2,17 +2,18 @@
 
 ## Verified for this source update
 
-- Confirmed the source baseline against all 87 files from commit b32c741d92427989b748284e0841bb049a6e894c.
-- Compiled the Java terminal engine and standalone checks with JDK 21 using Java 17 source and bytecode settings. Checked cursor movement, rendering attributes, erase commands, partial escape sequences, split UTF-16 surrogates, wide cells, alternate screens, reflow, pinned scrollback and copy-on-write frames.
-- Tested 50,000 deterministic randomized operations, 100,000 output lines, and another 5,000 writes with concurrent frame access and resizing. A 24-row frame exposed 24 visible rows with the total buffer capped at 1,500.
-- Parsed the Kotlin and Gradle Kotlin source with Tree-sitter. Parsed XML and verified references and key parity for 208 string keys across eight locales.
-- Checked the wrapper JAR against the checksum included in the repository.
+- Started from the 92 source files at commit `2d2fccb66769407d4b71d35faa9fb8c9a482616b` (0.3.0).
+- Compiled the Java terminal engine and standalone checks with JDK 21 targeting Java 17. Verified shell exit, channel EOF, missing status, transport loss, command matching, history filters, wrapped prompts and stale selections.
+- Ran an isolated interactive Bash in a local pseudo-terminal. Checked the visible prompt and the expected statuses for `exit`, Ctrl+D and `exit 7` with the production Java terminal and exit logic.
+- Exercised 50,000 randomized terminal operations, 100,000 output lines and concurrent output, resizing and frame access.
+- Parsed 35 Kotlin and Gradle Kotlin files for syntax using Tree-sitter. Validated XML resources and the same 215 string keys across eight locales.
+- Checked the wrapper JAR against the repository checksum.
 
 ## Limitations
 
-For the 0.3.0 release, GitHub Actions verified Kotlin/Android compilation, Gradle unit tests, lint, release APK assembly, signing and checksum generation. Device and emulator testing, live SSH/SFTP, and end-to-end performance measurements remain pending; CI and standalone JVM tests cannot establish on-device behavior or application speed.
+The Gradle wrapper could not download Gradle 9.4.1 in the build environment and the Android SDK was unavailable. The syntax check does not verify Kotlin types or Android integration. APK assembly, Gradle unit tests, Android lint, device UI checks, live SSH and SFTP, and performance measurements remain unverified for this update.
 
-Run the commands in [Building](Building.md) and use the checks below before release.
+See [Building](Building.md) for reproduction steps.
 
 ## Release test checklist
 
@@ -24,6 +25,10 @@ Run the commands in [Building](Building.md) and use the checks below before rele
 | Layout | Portrait compact phone, landscape, tablet split-view, 200% font, RTL Arabic/Persian, dark/light/system |
 | SSH trust | Unknown key shows exact independently verifiable SHA-256; rejection blocks; accepted pin persists; changed key blocks even on retry |
 | Auth | Test password, RSA PEM, encrypted private key and modern OpenSSH key types; test failed auth and passphrase |
+| Shell exit | Enable reconnect, try exit and Ctrl+D at an empty prompt and verify no new login. Repeat with two sessions and a nested shell. |
+| Suggestions | Check prefix matches, insert without Return, disable and relaunch, switch hosts, try a server without SFTP and test hidden input. |
+| Fleet and snippets | Resume each of two shells on the same host, use search and group filters, insert a snippet, review multiline commands and test editing. |
+| About | Open Telegram, GitHub and email, including a device without a mail app. |
 | Reconnect | Switch Wi-Fi/cellular, airplane mode, packet loss and server restart; no commands replay and no tunnels persist silently |
 | Terminal | Direct IME and hardware keys, Ctrl+C, Tab, shell history, masked editor, multiline review, rapid input, alternate screens and pinch zoom |
 | Session controls | Back keeps a shell open, plus creates an independent shell, session switcher preserves output, disconnect targets only the selected shell |

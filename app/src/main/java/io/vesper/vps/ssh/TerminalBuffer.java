@@ -137,6 +137,19 @@ public final class TerminalBuffer {
     public synchronized int columns() { return cols; }
     public synchronized int rows() { return rows; }
     public synchronized boolean applicationKeys() { return applicationKeys; }
+    /** Return only the visible, echoed command at the end of a primary-screen prompt. */
+    public synchronized CommandHistory.Prompt prompt() {
+        if (main != null || !cursor || state != 0 || s.x < s.page[s.y].length()) return null;
+        int first = s.y;
+        while (first > -s.count && s.at(first - 1).wrapped) {
+            if ((s.y - first) * cols > 512) return null;
+            first--;
+        }
+        StringBuilder text = new StringBuilder();
+        for (int y = first; y <= s.y; y++) text.append(s.at(y).text());
+        return CommandHistory.parsePrompt(text.toString(), Math.min(cols - 1, s.x), s.y);
+    }
+
     public synchronized void clear() {
         s = new Screen(cols, rows, main == null ? limit : rows);
         resetParser();

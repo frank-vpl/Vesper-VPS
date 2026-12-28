@@ -14,6 +14,14 @@ import java.io.ByteArrayOutputStream
 
 class CoreTest {
     @Test fun terminalRegressionSuite() { TerminalChecks.main(emptyArray()) }
+    @Test fun commandPreferenceMigration() {
+        val disabled = Vault(preferences = Preferences(autocomplete = false))
+        val encoded = VaultCodec.encode(disabled)
+        assertFalse(VaultCodec.decode(encoded).preferences.autocomplete)
+        val old = org.json.JSONObject(String(encoded, Charsets.UTF_8))
+        old.getJSONObject("preferences").remove("autocomplete")
+        assertTrue(VaultCodec.decode(old.toString().toByteArray()).preferences.autocomplete)
+    }
     @Test fun versionedVaultRoundTrip() {
         val c = Credential(name = "Test identity", secret = "not-a-real-password")
         val host = Host(name = "Test", address = "example.invalid", credentialId = c.id, os = Os.DEBIAN)

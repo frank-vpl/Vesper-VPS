@@ -27,7 +27,21 @@ Committed keystrokes go directly to the remote PTY. The remote program controls 
 
 The paste button opens a review field. It removes control codes and turns line breaks and tabs into spaces. **Insert** sends the text without Return. **Send** also sends Return. The editor keeps up to 25 unmasked entries in memory while this terminal view is open. Masked entries are excluded. The server may keep its own shell history. Use the up arrow to recall commands from that history.
 
-**Snippets** offers **Insert** for review and **Run** for immediate execution. Review multiline snippets before running them. Insert converts newlines to command separators and can change shell syntax.
+## Command autocomplete
+
+Type two characters at the end of a visible shell prompt to see up to three recent matches. For example, typing `ap` can offer `apt update` if you previously ran it. Tap a match to fill the rest of the command. Review the line and press Return to run it. Tap the terminal to dismiss the list.
+
+**Settings → Terminal → Command autocomplete** is on by default. When a connected terminal opens, Vesper reads up to 64 KiB from the end of each readable history file via SFTP. Supported paths under the remote home directory include `.bash_history`, `.zsh_history`, `.ash_history`, `.sh_history` and `.local/share/fish/fish_history`. Up to 400 distinct imported commands are kept in memory per open terminal view. Recent commands echoed at the prompt can also appear, including when SFTP is unavailable.
+
+Some shells write their history only on logout. Custom prompt formats, private history paths, alternate screens and hidden input can prevent suggestions. Common credential patterns are filtered, but history can still reveal sensitive text. See [Privacy](../PRIVACY.md).
+
+## Snippets
+
+Tap **{}** to open the panel below the terminal. Search by name or command. Tap a single line to insert it without Return. Multiline snippets open a review field where line breaks become command separators, which may change shell syntax. Use **… → Run** for immediate execution, or **…** to edit or delete. In **Toolkit → Snippets**, tapping a row opens the editor.
+
+## Closing a shell
+
+Type `exit` and press Return, or press Ctrl+D at an empty prompt. When the remote shell ends, Vesper closes that session and shows the remaining shell or Fleet. In a nested shell or interactive program, Ctrl+D goes to that program first. Automatic reconnection remains available after network loss. To leave a session running, use the left chevron instead and resume it from Fleet.
 
 ## Scope
 

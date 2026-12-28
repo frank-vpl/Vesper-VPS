@@ -207,4 +207,11 @@
     <string name="exit_fullscreen">退出全屏</string>
     <string name="input_too_long">文本超过 32,768 个字符。请粘贴较短的片段。</string>
     <string name="output_too_long">请缩小搜索范围，复制少于 200,000 个字符。</string>
+    <string name="autocomplete">命令自动补全</string>
+    <string name="autocomplete_detail">通过 SFTP 从此服务器的 Shell 历史记录及最近显示的命令中提供建议。建议仅保存在内存中，不会自动执行。</string>
+    <string name="search_snippets">搜索代码片段</string>
+    <string name="resume_session">恢复会话</string>
+    <string name="developer">开发者</string>
+    <string name="email">电子邮件</string>
+    <string name="link_unavailable">没有可打开此链接的应用。</string>
 </resources>

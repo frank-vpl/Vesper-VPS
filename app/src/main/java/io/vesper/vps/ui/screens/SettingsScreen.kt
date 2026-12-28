@@ -13,6 +13,13 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.Color
@@ -115,6 +122,11 @@ import io.vesper.vps.ui.components.*
                 }
             }
         }
+        item {
+            SettingSwitch(tr(R.string.autocomplete), tr(R.string.autocomplete_detail), p.autocomplete) { enabled ->
+                model.preferences { it.copy(autocomplete = enabled) }
+            }
+        }
         item { SectionHeading(tr(R.string.network)) }
         item { SettingSwitch(tr(R.string.auto_reconnect), tr(R.string.reconnect_detail), p.reconnect) { value -> model.preferences { it.copy(reconnect = value) } } }
         item { SettingSwitch(tr(R.string.keep_alive), tr(R.string.keep_alive_detail), p.keepAlive) { value -> model.preferences { it.copy(keepAlive = value) } } }
@@ -152,7 +164,8 @@ import io.vesper.vps.ui.components.*
                 }
             }
         }
-        item { InfoCard(Icons.Outlined.Info, tr(R.string.about), "Vesper VPS " + BuildConfig.VERSION_NAME + " • Android 6+\n" + tr(R.string.terminal_detail)) }
+        item { SectionHeading(tr(R.string.about)) }
+        item { AboutCard { model.report(R.string.link_unavailable) } }
     }
     if (showThemes) TerminalThemeDialog(p.palette, { showThemes = false }) { theme ->
         model.preferences { it.copy(palette = theme) }
@@ -184,6 +197,57 @@ import io.vesper.vps.ui.components.*
                 Text(description, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
             Switch(value, onCheckedChange = null)
+        }
+    }
+}
+
+@Composable private fun AboutCard(unavailable: () -> Unit) {
+    val context = LocalContext.current
+    val c = MaterialTheme.colorScheme
+    val email = "h3dev.pira@gmail.com"
+    val github = "https://github.com/frank-vpl/Vesper-VPS"
+    fun launchLink(destination: String) {
+        val action = if (destination.startsWith("mailto:")) Intent.ACTION_SENDTO else Intent.ACTION_VIEW
+        try {
+            context.startActivity(Intent(action, Uri.parse(destination)))
+        } catch (_: android.content.ActivityNotFoundException) {
+            unavailable()
+        } catch (_: SecurityException) {
+            unavailable()
+        }
+    }
+    @Composable fun Contact(icon: ImageVector, label: String, value: String, destination: String) {
+        Row(Modifier.fillMaxWidth().clickable { launchLink(destination) }.padding(horizontal = 16.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Icon(icon, null, tint = c.primary, modifier = Modifier.size(21.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(label, style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
+                Ltr { SelectionContainer { Text(value, style = MaterialTheme.typography.bodyMedium, color = c.onSurface) } }
+            }
+            Icon(Icons.Outlined.OpenInNew, null, tint = c.onSurfaceVariant, modifier = Modifier.size(16.dp))
+        }
+    }
+    Surface(color = c.surfaceContainer, shape = MaterialTheme.shapes.large) {
+        Column(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.size(46.dp).clip(CircleShape).background(c.primaryContainer), contentAlignment = Alignment.Center) {
+                    Text("HP", color = c.onPrimaryContainer, fontWeight = FontWeight.Bold)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(tr(R.string.developer), style = MaterialTheme.typography.labelMedium, color = c.primary)
+                    Text("Hossein Pira", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                }
+            }
+            HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = c.outlineVariant)
+            Contact(Icons.Outlined.Send, "Telegram", "@h3dev", "https://t.me/h3dev")
+            Contact(Icons.Outlined.Email, tr(R.string.email), email, "mailto:$email")
+            Contact(Icons.Outlined.Code, "GitHub", github, github)
+            HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = c.outlineVariant)
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("Vesper VPS " + BuildConfig.VERSION_NAME + " • Android 6+", style = MaterialTheme.typography.titleSmall)
+                Text(tr(R.string.terminal_detail), color = c.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            }
         }
     }
 }

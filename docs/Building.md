@@ -23,4 +23,6 @@ sh scripts/test-terminal.sh
 python3 scripts/check-resources.py
 ~~~
 
-Both commands work without Gradle or an Android SDK. See [Validation](VALIDATION.md) for their scope.
+On Unix with /bin/bash and Python 3.9 or newer, run `python3 scripts/check-pty.py` to test local interactive shell exit and command matching. The test uses a temporary home and disables Bash history.
+
+These commands work without Gradle or an Android SDK. See [Validation](VALIDATION.md) for their scope.

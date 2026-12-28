@@ -33,6 +33,7 @@ object VaultCodec {
             put("appearance", p.appearance.name); put("language", p.language)
             put("reconnect", p.reconnect); put("keepAlive", p.keepAlive); put("lowPower", p.lowPower)
             put("secureScreen", p.secureScreen); put("fontSize", p.fontSize); put("palette", p.palette.name); put("hideIp", p.hideIp)
+            put("autocomplete", p.autocomplete)
         })
     }.toString().toByteArray(Charsets.UTF_8)
 
@@ -69,7 +70,8 @@ object VaultCodec {
             preferences.optBoolean("reconnect", true), preferences.optBoolean("keepAlive", true),
             preferences.optBoolean("lowPower"), preferences.optBoolean("secureScreen", true),
             preferences.optInt("fontSize", 13).coerceIn(10, 22),
-            TerminalPalette.fromName(preferences.optString("palette", "VESPER_DARK")), preferences.optBoolean("hideIp", true))
+            TerminalPalette.fromName(preferences.optString("palette", "VESPER_DARK")), preferences.optBoolean("hideIp", true),
+            preferences.optBoolean("autocomplete", true))
         require(creds.all { it.id.isNotBlank() && it.name.isNotBlank() && it.secret.isNotEmpty() })
         require(creds.map { it.id }.distinct().size == creds.size)
         val ids = creds.map { it.id }.toSet()

@@ -207,4 +207,11 @@
     <string name="exit_fullscreen">الخروج من ملء الشاشة</string>
     <string name="input_too_long">يتجاوز النص ٣٢٬٧٦٨ حرفًا. ألصق جزءًا أصغر.</string>
     <string name="output_too_long">ضيّق البحث لنسخ أقل من ٢٠٠٬٠٠٠ حرف.</string>
+    <string name="autocomplete">الإكمال التلقائي للأوامر</string>
+    <string name="autocomplete_detail">عرض اقتراحات من سجل الصدفة على هذا الخادم عبر SFTP ومن الأوامر المرئية الأخيرة. تبقى الاقتراحات في الذاكرة ولا تُنفّذ تلقائيًا.</string>
+    <string name="search_snippets">البحث في المقتطفات</string>
+    <string name="resume_session">استئناف الجلسة</string>
+    <string name="developer">المطوّر</string>
+    <string name="email">البريد الإلكتروني</string>
+    <string name="link_unavailable">لا يوجد تطبيق لفتح هذا الرابط.</string>
 </resources>

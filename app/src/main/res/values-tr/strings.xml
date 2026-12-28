@@ -207,4 +207,11 @@
     <string name="exit_fullscreen">Tam ekrandan çık</string>
     <string name="input_too_long">Metin 32.768 karakterden uzun. Daha kısa bir bölüm yapıştırın.</string>
     <string name="output_too_long">200.000 karakterden az kopyalamak için aramayı daraltın.</string>
+    <string name="autocomplete">Komutları otomatik tamamla</string>
+    <string name="autocomplete_detail">SFTP üzerinden bu sunucunun kabuk geçmişinden ve son görünür komutlardan öneriler göster. Öneriler bellekte kalır ve otomatik çalıştırılmaz.</string>
+    <string name="search_snippets">Kod parçacığı ara</string>
+    <string name="resume_session">Oturuma dön</string>
+    <string name="developer">Geliştirici</string>
+    <string name="email">E-posta</string>
+    <string name="link_unavailable">Bu bağlantıyı açacak bir uygulama yok.</string>
 </resources>

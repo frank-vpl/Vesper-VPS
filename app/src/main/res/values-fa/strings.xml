@@ -207,4 +207,11 @@
     <string name="exit_fullscreen">خروج از حالت تمام‌صفحه</string>
     <string name="input_too_long">متن بیش از ۳۲٬۷۶۸ نویسه دارد. بخش کوچک‌تری را بچسبانید.</string>
     <string name="output_too_long">نتایج جستجو را به کمتر از ۲۰۰٬۰۰۰ نویسه محدود کنید.</string>
+    <string name="autocomplete">تکمیل خودکار فرمان‌ها</string>
+    <string name="autocomplete_detail">پیشنهادها از تاریخچه پوسته این سرور از طریق SFTP و فرمان‌های قابل مشاهده اخیر گرفته می‌شوند. فقط در حافظه می‌مانند و خودکار اجرا نمی‌شوند.</string>
+    <string name="search_snippets">جستجوی قطعه‌کدها</string>
+    <string name="resume_session">ادامه نشست</string>
+    <string name="developer">توسعه‌دهنده</string>
+    <string name="email">ایمیل</string>
+    <string name="link_unavailable">برنامه‌ای برای باز کردن این پیوند پیدا نشد.</string>
 </resources>

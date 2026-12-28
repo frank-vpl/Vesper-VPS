@@ -49,8 +49,8 @@ class VesperViewModel(application: Application) : AndroidViewModel(application) 
     fun connect(host: Host, credential: Credential): String? = try { ssh.open(host, credential) }
     catch (_: Exception) { report(R.string.connection_unavailable); null }
 
-    fun send(id: String, data: String) {
-        viewModelScope.launch { try { ssh.send(id, data) } catch (_: Exception) { report(R.string.connection_unavailable) } }
+    fun send(id: String, data: String, expected: io.vesper.vps.ssh.CommandHistory.Prompt? = null) {
+        viewModelScope.launch { try { ssh.send(id, data, expected) } catch (_: Exception) { report(R.string.connection_unavailable) } }
     }
 
     fun backup(uri: Uri, password: String) = operation(R.string.backup_done) {
