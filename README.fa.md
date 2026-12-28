@@ -103,7 +103,7 @@ Vesper VPS یک اپ بومی با Kotlin و Jetpack Compose برای مدیری
 
 ## ساخت از سورس
 
-نیازمندی‌ها: JDK 17، پلتفرم Android SDK 36 و Build Tools 36.0.0.
+نیازمندی‌ها: JDK 17، پلتفرم Android SDK 37 و Build Tools 36.0.0.
 
 ```bash
 ./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug

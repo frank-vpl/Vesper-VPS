@@ -103,7 +103,7 @@ Vesper VPS 是一款使用 Kotlin 与 Jetpack Compose 构建的原生应用，�
 
 ## 从源码构建
 
-要求：JDK 17、Android SDK 平台 36 与 Build Tools 36.0.0。
+要求：JDK 17、Android SDK 平台 37 与 Build Tools 36.0.0。
 
 ```bash
 ./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug

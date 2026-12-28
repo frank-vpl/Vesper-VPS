@@ -14,3 +14,4 @@ All notable changes to Vesper VPS are documented here.
 - Encrypted credential vault, RSA-3072 key generation and passphrase-protected encrypted backups.
 - Material 3 interface in 8 languages, including Persian and Arabic RTL.
 - Signed universal APK published through GitHub Actions with SHA-256 checksum.
+- Targets and compiles against Android SDK 37.

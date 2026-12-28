@@ -1,6 +1,6 @@
 # Building
 
-Requirements: JDK 17, Android SDK platform 36 and Build Tools 36.0.0.
+Requirements: JDK 17, Android SDK platform 37 and Build Tools 36.0.0.
 
 ```bash
 ./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug

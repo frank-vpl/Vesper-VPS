@@ -1,15 +1,14 @@
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
 android {
     namespace = "io.vesper.vps"
-    compileSdk = 36
+    compileSdk = 37
     defaultConfig {
         applicationId = "io.vesper.vps"
         minSdk = 23
-        targetSdk = 36
+        targetSdk = 37
         versionCode = (findProperty("vesperCode") as String?)?.toIntOrNull() ?: 100
         versionName = (findProperty("vesperVersion") as String?) ?: "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

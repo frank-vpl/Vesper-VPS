@@ -103,7 +103,7 @@ Vesper VPS — нативное приложение на Kotlin и Jetpack Comp
 
 ## Сборка из исходников
 
-Требования: JDK 17, Android SDK platform 36 и Build Tools 36.0.0.
+Требования: JDK 17, Android SDK platform 37 и Build Tools 36.0.0.
 
 ```bash
 ./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
